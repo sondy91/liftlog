@@ -38,6 +38,8 @@ export function SetEntry({ set, index, units, current, timed, onField, onDone }:
         <option value="">—</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option>
       </select>
       <button type="button" className="set-done" aria-pressed={set.done} aria-label={`${set.done ? 'Undo' : 'Complete'} set ${index + 1}`} onClick={onDone}><Icon name="check" /></button>
+      <input className="set-note" aria-label={`Notes for set ${index + 1}`} value={set.notes ?? ''} placeholder="Set note" onChange={(event) => onField('notes', event.target.value)} />
+      <input className="set-pain" aria-label={`Pain for set ${index + 1}`} value={set.pain ?? ''} placeholder="Pain" onChange={(event) => onField('pain', event.target.value)} />
     </div>
   )
 }

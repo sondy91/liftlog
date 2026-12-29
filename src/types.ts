@@ -99,6 +99,8 @@ export type SessionSet = {
   done: boolean
   rir?: number | null
   seconds?: number | null
+  notes?: string
+  pain?: string
 }
 
 export type SessionNotes = {

@@ -26,7 +26,8 @@ function sessionItem(value: unknown): boolean {
     Array.isArray(value.sets) && value.sets.every((set) => row(set) &&
       (set.reps === null || integer(set.reps)) && nullable(set.weightKg) &&
       (set.seconds === undefined || set.seconds === null || integer(set.seconds)) &&
-      typeof set.done === 'boolean' && rir(set.rir))
+      typeof set.done === 'boolean' && rir(set.rir) &&
+      optionalText(set.notes) && optionalText(set.pain))
 }
 
 function validTable(value: unknown, valid: (record: Row) => boolean): boolean {

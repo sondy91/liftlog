@@ -49,13 +49,18 @@ export function painNotes(sessions: Session[]): PainNote[] {
     .filter((session) => session.status === 'done')
     .sort(compareSessionsNewestFirst)
     .flatMap((session) => session.items
-      .filter((item) => item.sessionNotes.pain.trim())
-      .map((item) => ({
-        sessionId: session.id,
-        date: session.date,
-        exerciseId: item.exerciseId,
-        pain: item.sessionNotes.pain.trim(),
-      })))
+      .flatMap((item) => {
+        const notes = [
+          item.sessionNotes.pain.trim(),
+          ...item.sets.map((set) => set.pain?.trim() ?? ''),
+        ].filter(Boolean)
+        return notes.map((pain) => ({
+          sessionId: session.id,
+          date: session.date,
+          exerciseId: item.exerciseId,
+          pain,
+        }))
+      }))
 }
 
 export function previousPerformance(

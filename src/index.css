@@ -185,6 +185,7 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .set-columns .icon { width: 17px; height: 17px; margin: auto; }
 .sets { list-style: none; padding: 0; margin: 0; }
 .sets .set { border-radius: 12px; padding: 10px 9px; margin-bottom: 5px; border: 1px solid transparent; }
+.set-note, .set-pain { grid-column: 1 / -1; height: 40px; font-size: .8rem; font-weight: 550; text-align: left; padding-inline: 10px; }
 .set-block { margin-bottom: 8px; }
 .set-edit { display: flex; gap: 6px; padding: 0 4px 6px; }
 .set-edit button { min-height: 36px; padding: 6px 10px; font-size: .7rem; }
@@ -498,6 +499,7 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
   .set-weight { grid-area: weight; }
   .set-reps { grid-area: reps; }
   .set select { grid-area: rir; }
+  .set-note, .set-pain { grid-column: 1 / -1; }
   .set-done { grid-area: done; justify-self: end; width: 48px; }
   .set input, .set select { font-size: 1.05rem; min-height: 48px; }
   .set-edit { flex-wrap: wrap; }

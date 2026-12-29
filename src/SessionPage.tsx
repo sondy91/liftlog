@@ -127,6 +127,13 @@ function SessionEditor({ id }: { id: string }) {
   }
 
   function setField(si: number, field: SetField, raw: string) {
+    if (field === 'notes' || field === 'pain') {
+      void persist(updateItem((item) => ({
+        ...item,
+        sets: item.sets.map((set, i) => i === si ? { ...set, [field]: raw } : set),
+      })))
+      return
+    }
     const parsed = persistableSetValue(field, raw)
     if (parsed === undefined) return
     void persist(updateItem((item) => ({

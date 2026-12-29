@@ -403,6 +403,8 @@ test('exercise history and pain notes list completed work without skipped sessio
   assert.deepEqual(rows.map((entry) => entry.sessionId), ['hist-new', 'hist-old'])
   assert.equal(rows[0].pain, 'Knee pinch')
   assert.deepEqual(painNotes([older, newer, skipped]).map((note) => note.pain), ['Knee pinch', 'Left elbow'])
+  newer.items[0].sets[0].pain = 'Wrist twinge'
+  assert.deepEqual(painNotes([newer]).map((note) => note.pain), ['Knee pinch', 'Wrist twinge'])
 })
 
 test('plank and custom holds log seconds without rewriting older rep-based sets', async () => {

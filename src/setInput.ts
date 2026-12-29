@@ -1,4 +1,4 @@
-export type SetField = 'reps' | 'weight' | 'rir' | 'seconds'
+export type SetField = 'reps' | 'weight' | 'rir' | 'seconds' | 'notes' | 'pain'
 
 export type ParsedSetField =
   | { status: 'empty' }
