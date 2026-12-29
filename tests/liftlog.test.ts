@@ -42,8 +42,19 @@ await oldDB.table('exercises').put(exercise)
 await oldDB.table('sessions').put(workout('legacy'))
 oldDB.close()
 const { db, ensureSeed } = await runner.ssrLoadModule('/src/db.ts') as typeof import('../src/db.ts')
-const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate } =
+const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate,
+  startEmpty, discardInProgress, discardBlankLog, nextIndexAfterSkip, saveSessionContinuity } =
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
+const { sameDisplayedWeight, displayToKg } =
+  await runner.ssrLoadModule('/src/units.ts') as typeof import('../src/units.ts')
+const { saveTemplate, moveItem } =
+  await runner.ssrLoadModule('/src/templates.ts') as typeof import('../src/templates.ts')
+const { removeSessionItem, moveSessionItem, deleteSession } =
+  await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
+const { compareSessionsNewestFirst, exerciseHistory, painNotes } =
+  await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
+const { createCustomExercise } =
+  await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -137,6 +148,7 @@ test('editing historical setup and saving the workout preserves completion time 
 })
 
 test('template and ad hoc starts both use prior completed loads and current setup', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
   const prior = workout('for-start', '2026-10-14')
   prior.items[0].sets[0] = { weightKg: 30, reps: 7, rir: 1, done: true }
   await db.sessions.put(prior)
@@ -200,13 +212,184 @@ test('version 1 replace and merge imports work and newer local workout notes win
   assert.equal((await db.sessions.get('old'))?.items[0].personalSetupNotes, 'Local historical setup')
 })
 
+test('active exercise and rest timer survive a later session write', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
+  const live = workout('continuity', '2026-10-15', { status: 'in_progress', items: [
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: true }] },
+    { exerciseId: 'row', setupNotes: '', restSec: 60, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }] },
+  ] })
+  await db.sessions.put(live)
+  await saveSessionContinuity(live.id, {
+    activeItemIndex: 1,
+    restTimer: { phase: 'paused', durationMs: 90000, remainingMs: 42000, deadline: null, visible: true },
+  })
+  await updateSessionItem(live.id, 1, (item) => ({ ...item, setupNotes: 'Keep going' }))
+  const saved = (await db.sessions.get(live.id))!
+  assert.equal(saved.activeItemIndex, 1)
+  assert.deepEqual(saved.restTimer, { phase: 'paused', durationMs: 90000, remainingMs: 42000, deadline: null, visible: true })
+  assert.equal(saved.items[1].setupNotes, 'Keep going')
+})
+
+test('only one live workout can start, and discard removes it', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
+  const first = await startEmpty()
+  await assert.rejects(startEmpty(), /already in progress/)
+  await assert.rejects(startFromTemplate({ id: 'a', name: 'A', updatedAt: 1,
+    items: [{ exerciseId: 'row', sets: 2, targetReps: 10, restSec: 60 }] }), /already in progress/)
+  const past = await startEmpty('2026-10-01', false)
+  assert.equal((await db.sessions.get(past))?.status, 'done')
+  await discardInProgress(first)
+  assert.equal(await db.sessions.get(first), undefined)
+  const next = await startEmpty()
+  assert.equal((await db.sessions.get(next))?.status, 'in_progress')
+  await discardInProgress(next)
+})
+
+test('skipping the last exercise does not finish while earlier work remains', () => {
+  const items = [
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }] },
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }], skipped: true },
+  ]
+  assert.equal(nextIndexAfterSkip(items, 1), 0)
+  items[0].sets[0].done = true
+  assert.equal(nextIndexAfterSkip(items, 1), 'finish')
+  assert.equal(nextIndexAfterSkip(items, 0), 1)
+})
+
+test('backup keeps optional continuity fields and still accepts older sessions', async () => {
+  const upgraded = await parseBackupFile(new File([JSON.stringify(backup({
+    sessions: [workout('old', '2026-10-10', {
+      activeItemIndex: 0,
+      restTimer: { phase: 'running', durationMs: 90000, remainingMs: 90000, deadline: 123, visible: true },
+    })],
+  }))], 'timer.json'))
+  assert.equal(upgraded.sessions[0].restTimer?.deadline, 123)
+  assert.equal(readBackup(backup()).sessions[0].activeItemIndex, undefined)
+})
+
+test('backing out of a blank historical log deletes it, but keeps a log with exercises', async () => {
+  const blank = await startEmpty('2026-10-02', false)
+  assert.equal(await discardBlankLog(blank), true)
+  assert.equal(await db.sessions.get(blank), undefined)
+  const kept = workout('kept-log', '2026-10-02')
+  await db.sessions.put(kept)
+  assert.equal(await discardBlankLog(kept.id), false)
+  assert.equal((await db.sessions.get(kept.id))?.items.length, 1)
+})
+
+test('profile weight blur appends a weigh-in only when the displayed weight changed', async () => {
+  const previous = displayToKg(180, 'lb')
+  assert.equal(sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb'), true)
+  assert.equal(sameDisplayedWeight(previous, displayToKg(181, 'lb'), 'lb'), false)
+  assert.equal(sameDisplayedWeight(null, displayToKg(180, 'lb'), 'lb'), false)
+  await db.weighIns.clear()
+  if (!sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb')) {
+    await db.weighIns.put({ id: 'dup', date: '2026-10-15', weightKg: previous })
+  }
+  assert.equal(await db.weighIns.count(), 0)
+  if (!sameDisplayedWeight(previous, displayToKg(181, 'lb'), 'lb')) {
+    await db.weighIns.put({ id: 'new', date: '2026-10-15', weightKg: displayToKg(181, 'lb') })
+  }
+  assert.equal(await db.weighIns.count(), 1)
+})
+
+test('existing databases receive full-body A/B templates without changing saved plans', async () => {
+  await db.templates.clear()
+  await db.templates.put({ id: 'push', name: 'Custom Push', updatedAt: 99, items: [{ exerciseId: 'row', sets: 5, targetReps: 5, restSec: 120 }] })
+  await db.templates.put({ id: 'user-plan', name: 'Mine', updatedAt: 50, items: [{ exerciseId: 'row', sets: 2, targetReps: 12, restSec: 60 }] })
+  await ensureSeed()
+  assert.equal((await db.templates.get('push'))?.name, 'Custom Push')
+  assert.equal((await db.templates.get('user-plan'))?.name, 'Mine')
+  assert.equal((await db.templates.get('full-body-a'))?.name, 'Full body A')
+  assert.equal((await db.templates.get('full-body-b'))?.items[0].targetRepsMin, 6)
+  await ensureSeed()
+  assert.equal(await db.templates.count(), 4)
+})
+
+test('plans can be saved with rep ranges and optional target weight, then reordered', async () => {
+  await saveTemplate({
+    id: 'custom', name: '  Upper  ', updatedAt: 1,
+    items: [
+      { exerciseId: 'row', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, targetWeightKg: 20, restSec: 90 },
+      { exerciseId: 'row', sets: 2, targetReps: 12, restSec: 60 },
+    ],
+  })
+  const saved = (await db.templates.get('custom'))!
+  assert.equal(saved.name, 'Upper')
+  assert.equal(saved.items[0].targetWeightKg, 20)
+  assert.deepEqual(moveItem(saved.items, 1, -1).map((item) => item.sets), [2, 3])
+  await db.sessions.where('status').equals('in_progress').delete()
+  const sessionId = await startFromTemplate(saved)
+  assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].weightKg, 20)
+  assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].reps, 10)
+  await discardInProgress(sessionId)
+})
+
+test('session exercises can be reordered or removed and a workout can be deleted', async () => {
+  const live = workout('edit-session', '2026-10-16', { status: 'in_progress', activeItemIndex: 1, items: [
+    { exerciseId: 'row', setupNotes: 'A', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }, { reps: 6, weightKg: 25, done: false }] },
+    { exerciseId: 'row', setupNotes: 'B', restSec: 60, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 10, weightKg: 15, done: false }] },
+  ] })
+  await db.sessions.put(live)
+  assert.equal(await moveSessionItem(live.id, 1, -1), 0)
+  assert.equal((await db.sessions.get(live.id))?.items[0].setupNotes, 'B')
+  assert.equal(await removeSessionItem(live.id, 0), 0)
+  assert.equal((await db.sessions.get(live.id))?.items.length, 1)
+  assert.equal((await db.sessions.get(live.id))?.items[0].setupNotes, 'A')
+  await deleteSession(live.id)
+  assert.equal(await db.sessions.get(live.id), undefined)
+})
+
+test('same-day history sorts by start time rather than list insertion', () => {
+  const morning = workout('morning', '2026-10-16', { startedAt: 100 })
+  const evening = workout('evening', '2026-10-16', { startedAt: 500 })
+  const older = workout('older', '2026-10-15', { startedAt: 900 })
+  assert.deepEqual([morning, older, evening].sort(compareSessionsNewestFirst).map((session) => session.id),
+    ['evening', 'morning', 'older'])
+})
+
+test('custom exercises save as user-created library records', async () => {
+  const id = await createCustomExercise({
+    name: 'Farmer carry', muscles: 'grip, core', equipment: 'dumbbell',
+    setupNotes: 'Stand tall and walk.', defaultSets: 3, defaultReps: 40, defaultRestSec: 60,
+  })
+  const saved = (await db.exercises.get(id))!
+  assert.equal(saved.userCreated, true)
+  assert.equal(saved.name, 'Farmer carry')
+  assert.deepEqual(saved.muscles, ['grip', 'core'])
+  await assert.rejects(createCustomExercise({
+    name: ' ', muscles: 'core', equipment: 'bodyweight', setupNotes: '',
+    defaultSets: 3, defaultReps: 8, defaultRestSec: 30,
+  }), /name/)
+})
+
+test('exercise history and pain notes list completed work without skipped sessions', () => {
+  const older = workout('hist-old', '2026-10-10')
+  const newer = workout('hist-new', '2026-10-12')
+  newer.items[0].sessionNotes.pain = 'Knee pinch'
+  const skipped = workout('hist-skip', '2026-10-13')
+  skipped.items[0].skipped = true
+  skipped.items[0].sessionNotes.pain = ''
+  const active = workout('hist-live', '2026-10-14', { status: 'in_progress' })
+  const rows = exerciseHistory([older, newer, skipped, active], 'row')
+  assert.deepEqual(rows.map((entry) => entry.sessionId), ['hist-new', 'hist-old'])
+  assert.equal(rows[0].pain, 'Knee pinch')
+  assert.deepEqual(painNotes([older, newer, skipped]).map((note) => note.pain), ['Knee pinch', 'Left elbow'])
+})
+
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {
   await db.exercises.clear()
   await db.templates.clear()
   await db.profile.clear()
   await Promise.all([ensureSeed(), ensureSeed()])
   assert.equal(await db.exercises.count(), 41)
-  assert.equal(await db.templates.count(), 3)
+  assert.equal(await db.templates.count(), 5)
   assert.equal(await db.profile.count(), 1)
   await db.exercises.update('squat', { personalSetupNotes: 'Safety bars 8' })
   await ensureSeed()

@@ -3,34 +3,50 @@ import { exportBackup, importBackup, parseBackupFile } from './backup'
 import { db } from './db'
 import { nid } from './id'
 import { Icon } from './Icon'
-import type { Units } from './types'
-import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, todayISO, trimNum } from './units'
+import type { Profile, Units } from './types'
+import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, sameDisplayedWeight, todayISO, trimNum } from './units'
 import { useLive } from './useLive'
 
 export function ProfilePage() {
-  const profile = useLive(() => db.profile.get('solo'), [])
+  const profileQuery = useLive(() => db.profile.get('solo'), [])
+  const profile = profileQuery.value
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
+  const [saveError, setSaveError] = useState('')
 
+  if (profileQuery.error) return <main className="page"><p className="save-error" role="alert">{profileQuery.error}</p></main>
   if (!profile) return <main className="page">Loading…</main>
 
   const units: Units = profile.units
   const height = profile.heightCm != null ? cmToFtIn(profile.heightCm) : { ft: 0, inch: 0 }
 
-  async function save(partial: Partial<typeof profile>) {
-    await db.profile.put({ ...profile!, ...partial, updatedAt: Date.now() })
+  async function save(partial: Partial<Profile>) {
+    try {
+      await db.profile.put({ ...profile!, ...partial, updatedAt: Date.now() })
+      setSaveError('')
+    } catch {
+      setSaveError('Could not save your profile. Please try again.')
+    }
   }
 
   async function onWeight(raw: string) {
-    if (raw === '') {
-      await save({ weightKg: null })
-      return
+    try {
+      if (raw === '') {
+        if (profile!.weightKg == null) return
+        await db.profile.put({ ...profile!, weightKg: null, updatedAt: Date.now() })
+        setSaveError('')
+        return
+      }
+      const n = Number(raw)
+      if (!Number.isFinite(n)) return
+      const kg = displayToKg(n, units)
+      if (sameDisplayedWeight(profile!.weightKg, kg, units)) return
+      await db.profile.put({ ...profile!, weightKg: kg, updatedAt: Date.now() })
+      await db.weighIns.put({ id: nid(), date: todayISO(), weightKg: kg })
+      setSaveError('')
+    } catch {
+      setSaveError('Could not save your weight. Please try again.')
     }
-    const n = Number(raw)
-    if (!Number.isFinite(n)) return
-    const kg = displayToKg(n, units)
-    await save({ weightKg: kg })
-    await db.weighIns.put({ id: nid(), date: todayISO(), weightKg: kg })
   }
 
   async function onImport(mode: 'merge' | 'replace') {
@@ -55,6 +71,7 @@ export function ProfilePage() {
   return (
     <main className="page profile-page">
       <header className="page-heading"><div><h1>Your profile.</h1><p>Your details, preferences and training data.</p></div></header>
+      {saveError ? <p className="save-error" role="alert">{saveError}</p> : null}
       <div className="profile-layout">
         <section className="surface-panel profile-body">
           <div className="panel-heading"><span className="guide-icon"><Icon name="profile" /></span><h2>Your body</h2></div>

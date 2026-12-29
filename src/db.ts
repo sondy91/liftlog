@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { SEED_EXERCISES, SEED_TEMPLATES } from './seed'
+import { SEED_EXERCISES, SEED_TEMPLATE_ADDITIONS, SEED_TEMPLATES } from './seed'
 import { upgradeExercise, upgradeSession } from './dataMigration'
 import type { Exercise, MediaRow, Profile, Session, Template, WeighIn } from './types'
 
@@ -52,6 +52,11 @@ export async function ensureSeed(): Promise<void> {
     const tcount = await db.templates.count()
     if (tcount === 0) {
       await db.templates.bulkAdd(SEED_TEMPLATES)
+    } else {
+      for (const template of SEED_TEMPLATE_ADDITIONS) {
+        const existing = await db.templates.get(template.id)
+        if (!existing) await db.templates.add(template)
+      }
     }
     const profile = await db.profile.get('solo')
     if (!profile) {

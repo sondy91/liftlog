@@ -80,3 +80,17 @@ Phases describe priority, not a requirement to implement every feature together.
 `npm run build` checks TypeScript and generates the offline PWA. `npm run lint` reports pre-existing warnings in the picker, library, visual loader and timer; the first slice adds no warnings.
 
 Browser verification completed a three-set exercise with a decimal pound load, reps, optional RIR, personal setup notes, general notes and automatic rest. The finished workout appeared in history. A new workout displayed the correct previous sets, retained prescribed reps, prefilled previous weights with empty RIR, and remembered the setup after reload. Persistent timer state, exercise selection on reload, and device installation/offline lifecycle remain later work.
+
+## Delivered after the first slice
+
+These slices keep Dexie as the only store. New session and template fields are optional and additive. Backup validation accepts the new optional fields. Database version remains 2 because no tables or indexes changed.
+
+1. **Gym-session continuity.** `Session.activeItemIndex` and `Session.restTimer` persist the current exercise and rest deadline, including paused or stopped state. Rest controls include skip and ±15 seconds. Only one workout can be in progress; starting another offers to resume it. An in-progress workout can be discarded after confirmation. Skipping the last exercise no longer finishes the workout while earlier exercises are unfinished.
+2. **Must-fix bugs.** Historical logs use a date input. Backing out of a blank completed log deletes it. Profile weight blur appends a weigh-in only when the displayed weight changed. Startup, live queries, and profile saves show visible errors. Foodlog prompts before applying a waiting service worker.
+3. **Routine builder.** Plans can be created, edited, reordered, and deleted, with rep ranges and optional target weight. Existing databases receive Full body A/B seed templates without overwriting saved plans.
+4. **Workout editing.** Exercises and sets can be reordered or removed. History can delete a workout after confirmation. Same-day history sorts by start time.
+5. **Custom exercises.** The library can create exercises with the existing `userCreated` field.
+6. **Beginner load discovery.** First-time lifts show plain-language steps for finding a starting weight.
+7. **Exercise history.** Each exercise page lists completed past sets. History includes a pain-notes overview.
+
+Still out of scope: progression suggestions, volume dashboards, Foodlog Pixel camera testing, and unrelated polish. Device installation and offline lifecycle remain later work.

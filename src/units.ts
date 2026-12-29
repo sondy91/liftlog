@@ -2,6 +2,12 @@ import type { Units } from './types'
 
 export const LB_PER_KG = 2.2046226218
 
+export function sameDisplayedWeight(previousKg: number | null, nextKg: number | null, units: Units): boolean {
+  if (previousKg == null && nextKg == null) return true
+  if (previousKg == null || nextKg == null) return false
+  return trimNum(kgToDisplay(previousKg, units)) === trimNum(kgToDisplay(nextKg, units))
+}
+
 export function kgToDisplay(kg: number, units: Units): number {
   if (units === 'lb') return Math.round(kg * LB_PER_KG * 10) / 10
   return Math.round(kg * 10) / 10

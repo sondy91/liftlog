@@ -109,4 +109,31 @@ export const SEED_TEMPLATES: Template[] = [
       { exerciseId: 'calf-stand', sets: 4, targetReps: 12, restSec: 45 },
     ],
   },
+  {
+    id: 'full-body-a',
+    name: 'Full body A',
+    updatedAt: now,
+    items: [
+      { exerciseId: 'goblet-squat', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 75 },
+      { exerciseId: 'db-press', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 90 },
+      { exerciseId: 'db-row', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 60 },
+      { exerciseId: 'db-rdl', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 75 },
+      { exerciseId: 'plank', sets: 3, targetReps: 30, targetRepsMin: 20, targetRepsMax: 30, restSec: 30 },
+    ],
+  },
+  {
+    id: 'full-body-b',
+    name: 'Full body B',
+    updatedAt: now,
+    items: [
+      { exerciseId: 'split-squat', sets: 3, targetReps: 8, targetRepsMin: 6, targetRepsMax: 8, restSec: 90 },
+      { exerciseId: 'db-ohp', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 75 },
+      { exerciseId: 'lat-pulldown', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 75 },
+      { exerciseId: 'hip-thrust', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, restSec: 90 },
+      { exerciseId: 'calf-seat', sets: 3, targetReps: 12, targetRepsMin: 10, targetRepsMax: 12, restSec: 45 },
+    ],
+  },
 ]
+
+export const SEED_TEMPLATE_ADDITIONS = SEED_TEMPLATES.filter((template) =>
+  template.id === 'full-body-a' || template.id === 'full-body-b')

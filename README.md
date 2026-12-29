@@ -14,12 +14,17 @@ Chrome → Install app / Add to Home screen. Keep the app open during rest; the 
 ## What it does
 
 - Profile: height, weight, units
-- Exercise library with equipment markers; attach your own offline image/GIF demos
-- Plans with estimated duration
-- Live session: sets/reps/weight, setup notes, pain / went well / poorly, rest timer (start/pause/resume/stop/reset), next, progress, time remaining
-- Optional RIR (reps left), previous completed performance, and editable previous-load defaults
+- Exercise library with equipment markers, custom exercises, and your own offline image/GIF demos
+- Reusable plans with estimated duration, including beginner Full body A/B templates
+- Create, edit, reorder, and delete plans, with rep ranges and optional target weights
+- Live session: sets/reps/weight, setup notes, pain / went well / poorly, rest timer (start/pause/resume/stop/reset/skip, ±15s), next, progress, time remaining
+- Current exercise and rest countdown survive leaving the page or reloading
+- Only one workout can be in progress; resume or discard it before starting another
+- Optional RIR (reps left), previous completed performance, first-time starting-weight guidance, and editable previous-load defaults
 - Personal machine/setup settings remembered for new workouts, with separate historical snapshots
-- Log ad-hoc or a past date
+- Reorder or remove exercises and sets; delete a workout from history after confirmation
+- Per-exercise history and a pain-notes overview
+- Log ad-hoc or a past date with a date picker
 - Export / import `liftlog-backup.json`
 
 ## Backup
@@ -38,7 +43,7 @@ npm run lint
 
 Tests require Node 22.18+ (or Node 24+) for native TypeScript support. They use an isolated in-memory IndexedDB and do not touch browser data.
 
-See [repository assessment and phased plan](docs/development-plan.md) for the feature audit, data model, compatibility notes, and next slice.
+See [repository assessment and phased plan](docs/development-plan.md) for the feature audit, data model, compatibility notes, and delivered slices.
 
 The [visual direction](docs/design-direction.md) covers the current responsive design, locally bundled Manrope font, and equipment artwork. The bundled font license is in `public/fonts/Manrope-LICENSE.txt`.
 

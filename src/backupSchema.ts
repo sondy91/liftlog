@@ -12,6 +12,11 @@ const optionalText = (value: unknown) => value === undefined || text(value)
 const date = (value: unknown) => text(value) && /^\d{4}-\d{2}-\d{2}$/.test(value)
 const strings = (value: unknown) => Array.isArray(value) && value.every(text)
 const rir = (value: unknown) => value === undefined || value === null || (integer(value) && Number(value) <= 5)
+const restPhase = (value: unknown) =>
+  value === 'running' || value === 'paused' || value === 'stopped' || value === 'ready' || value === 'finished'
+const restTimer = (value: unknown) => value === undefined || (row(value) && restPhase(value.phase) &&
+  nonnegative(value.durationMs) && nonnegative(value.remainingMs) &&
+  (value.deadline === null || number(value.deadline)) && typeof value.visible === 'boolean')
 
 function sessionItem(value: unknown): boolean {
   if (!row(value) || !row(value.sessionNotes)) return false
@@ -49,16 +54,22 @@ export function readBackup(value: unknown): BackupFile {
       text(e.setupNotes) && optionalText(e.personalSetupNotes) && text(e.visual) &&
       (e.mediaKind === 'builtin' || e.mediaKind === 'blob') && optionalText(e.mediaId) &&
       integer(e.defaultSets) && Number(e.defaultSets) > 0 && integer(e.defaultReps) &&
-      nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt)) &&
+      nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt) &&
+      (e.userCreated === undefined || typeof e.userCreated === 'boolean')) &&
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&
+        (item.targetRepsMin === undefined || integer(item.targetRepsMin)) &&
+        (item.targetRepsMax === undefined || integer(item.targetRepsMax)) &&
+        (item.targetWeightKg === undefined || nullable(item.targetWeightKg)) &&
         nonnegative(item.restSec) && optionalText(item.setupNotes))) &&
     validTable(value.sessions, (s) => date(s.date) && optionalText(s.templateId) &&
       (s.kind === 'planned' || s.kind === 'ad_hoc') &&
       (s.status === 'in_progress' || s.status === 'done') && number(s.updatedAt) &&
       (s.startedAt === undefined || number(s.startedAt)) &&
       (s.completedAt === undefined || number(s.completedAt)) &&
+      (s.activeItemIndex === undefined || integer(s.activeItemIndex)) &&
+      restTimer(s.restTimer) &&
       Array.isArray(s.items) && s.items.every(sessionItem)) &&
     validTable(value.media, (m) => text(m.mime) && text(m.base64) &&
       /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(m.base64))

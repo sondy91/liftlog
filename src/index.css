@@ -53,6 +53,10 @@ h2 { font-size: 1.15rem; letter-spacing: -.035em; font-weight: 800; margin-botto
 h3 { letter-spacing: -.04em; }
 .icon { width: 22px; height: 22px; flex-shrink: 0; vertical-align: middle; }
 .boot { min-height: 100dvh; display: grid; place-items: center; color: var(--primary); }
+.boot-error { gap: 16px; padding: 24px; text-align: center; color: var(--ink); }
+.boot-error p { max-width: 28rem; }
+.history-log { margin-bottom: 8px; }
+.history-log .block { max-width: 240px; }
 .app { min-height: 100dvh; }
 .in-session .site-header { display: none; }
 .page { max-width: 1120px; margin: 0 auto; padding: 48px 40px 64px; }
@@ -90,7 +94,14 @@ h3 { letter-spacing: -.04em; }
 .plan-exercises { padding: 0; margin: 0; list-style: none; font-size: .85rem; font-weight: 650; line-height: 1.6; }
 .plan-exercises li { margin-bottom: 5px; }
 .plan-more { font-size: .72rem; margin: 5px 0 24px; opacity: .8; }
+.plan-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 .plan-start { width: 100%; justify-content: space-between; background: #fff; color: inherit; border-radius: 12px; font-size: .83rem; margin-top: auto; }
+.plan-edit { width: 100%; }
+.new-plan { margin-bottom: 16px; }
+.custom-exercise { margin-bottom: 20px; }
+.template-items { list-style: none; padding: 0; display: grid; gap: 16px; }
+.template-item-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.template-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .plan-start:hover { color: #fff; background: #5435c8; }
 .plan-color-1 .plan-start:hover { background: #156456; }
 .plan-color-2 .plan-start:hover { background: #8b4f2b; }
@@ -162,6 +173,8 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .previous-expanded > a .icon { width: 16px; }
 .first-time { font-size: .78rem; color: var(--muted); display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; }
 .first-time .icon { color: var(--primary); width: 18px; margin-top: 2px; }
+.first-time-guide ol { margin: 8px 0 12px; padding-left: 1.2rem; color: var(--muted); font-size: .82rem; line-height: 1.55; }
+.first-time-guide li { margin-bottom: 6px; }
 .set-editor { background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; padding: 20px 12px 8px; }
 .set-editor-heading { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 18px; gap: 8px; }
 .set-editor-heading h2 { margin: 0; font-size: 1rem; }
@@ -172,6 +185,14 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .set-columns .icon { width: 17px; height: 17px; margin: auto; }
 .sets { list-style: none; padding: 0; margin: 0; }
 .sets .set { border-radius: 12px; padding: 10px 9px; margin-bottom: 5px; border: 1px solid transparent; }
+.set-block { margin-bottom: 8px; }
+.set-edit { display: flex; gap: 6px; padding: 0 4px 6px; }
+.set-edit button { min-height: 36px; padding: 6px 10px; font-size: .7rem; }
+.exercise-edit { margin-top: 12px; }
+.history li { display: flex; flex-direction: column; align-items: stretch; }
+.history .discard-workout { align-self: flex-end; margin: 0 0 12px; }
+.pain-overview { margin: 8px 0 28px; }
+.exercise-history { grid-column: 1 / -1; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }
@@ -230,7 +251,11 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .timer-done .timer-readout { font-size: 1.1rem; }
 .timer-paused { background: #edf0f7; border-color: #e0e4ef; }
 .timer-paused .timer-readout, .timer-paused .timer-copy > span { color: #626d85; }
+.timer-adjust { display: flex; gap: 6px; }
+.timer-adjust button { background: #fff; color: #296a57; font-size: .75rem; padding: 10px 12px; border: 0; flex: 1; }
 .timer-actions { display: flex; gap: 6px; }
+.resume-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.discard-workout { color: #9c342b; }
 .timer-actions button { background: #fff; color: #296a57; font-size: .75rem; padding: 10px 12px; border: 0; }
 .timer-actions button.icon-button { padding: 10px; }
 .timer-actions .icon { width: 17px; height: 17px; }
@@ -417,7 +442,7 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
   .session-actions .icon-button { width: 44px; }
   .exercise-guide { padding: 22px; }
   .timer { padding: 14px; flex-direction: column; align-items: stretch; }
-  .timer-actions button { padding: 10px; flex: 1; min-width: 0; }
+  .timer-adjust button, .timer-actions button { padding: 10px; flex: 1; min-width: 0; }
   .moves { grid-template-columns: 1fr; gap: 10px; }
   .moves a { padding: 14px; gap: 14px; }
   .moves .visual-frame { width: 66px; height: 66px; }
