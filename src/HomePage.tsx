@@ -72,6 +72,7 @@ export function HomePage() {
       ) : null}
       <section aria-labelledby="plans-heading">
         <div className="section-heading"><h2 id="plans-heading">Your workouts</h2><span>{templates.length} {templates.length === 1 ? 'plan' : 'plans'}</span></div>
+        <button type="button" className="ghost new-plan" onClick={() => nav('/plans/new')}><Icon name="plus" />New plan</button>
         <div className="plan-grid">
           {templates.map((template, index) => (
             <article className={`plan-card plan-color-${index % 3}`} key={template.id}>
@@ -80,7 +81,10 @@ export function HomePage() {
               <p className="plan-meta"><span>{template.items.length} {template.items.length === 1 ? 'exercise' : 'exercises'}</span><span>{template.items.reduce((total, item) => total + item.sets, 0)} sets</span></p>
               <ul className="plan-exercises">{template.items.slice(0, 3).map((item, itemIndex) => <li key={`${item.exerciseId}-${itemIndex}`}>{map.get(item.exerciseId)?.name ?? 'Exercise'}</li>)}</ul>
               {template.items.length > 3 ? <p className="plan-more">+ {template.items.length - 3} more exercises</p> : null}
-              <button type="button" className="plan-start" disabled={starting} onClick={() => void start(template)}>Start workout<Icon name="arrow" /></button>
+              <div className="plan-actions">
+                <button type="button" className="plan-start" disabled={starting} onClick={() => void start(template)}>Start workout<Icon name="arrow" /></button>
+                <button type="button" className="ghost plan-edit" onClick={() => nav(`/plans/${template.id}`)}>Edit</button>
+              </div>
             </article>
           ))}
         </div>

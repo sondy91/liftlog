@@ -47,6 +47,8 @@ const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercis
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
 const { sameDisplayedWeight, displayToKg } =
   await runner.ssrLoadModule('/src/units.ts') as typeof import('../src/units.ts')
+const { saveTemplate, moveItem } =
+  await runner.ssrLoadModule('/src/templates.ts') as typeof import('../src/templates.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -289,13 +291,45 @@ test('profile weight blur appends a weigh-in only when the displayed weight chan
   assert.equal(await db.weighIns.count(), 1)
 })
 
+test('existing databases receive full-body A/B templates without changing saved plans', async () => {
+  await db.templates.clear()
+  await db.templates.put({ id: 'push', name: 'Custom Push', updatedAt: 99, items: [{ exerciseId: 'row', sets: 5, targetReps: 5, restSec: 120 }] })
+  await db.templates.put({ id: 'user-plan', name: 'Mine', updatedAt: 50, items: [{ exerciseId: 'row', sets: 2, targetReps: 12, restSec: 60 }] })
+  await ensureSeed()
+  assert.equal((await db.templates.get('push'))?.name, 'Custom Push')
+  assert.equal((await db.templates.get('user-plan'))?.name, 'Mine')
+  assert.equal((await db.templates.get('full-body-a'))?.name, 'Full body A')
+  assert.equal((await db.templates.get('full-body-b'))?.items[0].targetRepsMin, 6)
+  await ensureSeed()
+  assert.equal(await db.templates.count(), 4)
+})
+
+test('plans can be saved with rep ranges and optional target weight, then reordered', async () => {
+  await saveTemplate({
+    id: 'custom', name: '  Upper  ', updatedAt: 1,
+    items: [
+      { exerciseId: 'row', sets: 3, targetReps: 10, targetRepsMin: 8, targetRepsMax: 10, targetWeightKg: 20, restSec: 90 },
+      { exerciseId: 'row', sets: 2, targetReps: 12, restSec: 60 },
+    ],
+  })
+  const saved = (await db.templates.get('custom'))!
+  assert.equal(saved.name, 'Upper')
+  assert.equal(saved.items[0].targetWeightKg, 20)
+  assert.deepEqual(moveItem(saved.items, 1, -1).map((item) => item.sets), [2, 3])
+  await db.sessions.where('status').equals('in_progress').delete()
+  const sessionId = await startFromTemplate(saved)
+  assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].weightKg, 20)
+  assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].reps, 10)
+  await discardInProgress(sessionId)
+})
+
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {
   await db.exercises.clear()
   await db.templates.clear()
   await db.profile.clear()
   await Promise.all([ensureSeed(), ensureSeed()])
   assert.equal(await db.exercises.count(), 41)
-  assert.equal(await db.templates.count(), 3)
+  assert.equal(await db.templates.count(), 5)
   assert.equal(await db.profile.count(), 1)
   await db.exercises.update('squat', { personalSetupNotes: 'Safety bars 8' })
   await ensureSeed()

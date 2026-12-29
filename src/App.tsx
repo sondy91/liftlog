@@ -7,6 +7,7 @@ import { HomePage } from './HomePage'
 import { ProfilePage } from './ProfilePage'
 import { SessionPage } from './SessionPage'
 import { Shell } from './Shell'
+import { TemplateEditorPage } from './TemplateEditorPage'
 import { ensureSeed } from './db'
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/session/:id" element={<SessionPage />} />
+          <Route path="/plans/:id" element={<TemplateEditorPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

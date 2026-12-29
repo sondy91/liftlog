@@ -58,6 +58,9 @@ export function readBackup(value: unknown): BackupFile {
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&
+        (item.targetRepsMin === undefined || integer(item.targetRepsMin)) &&
+        (item.targetRepsMax === undefined || integer(item.targetRepsMax)) &&
+        (item.targetWeightKg === undefined || nullable(item.targetWeightKg)) &&
         nonnegative(item.restSec) && optionalText(item.setupNotes))) &&
     validTable(value.sessions, (s) => date(s.date) && optionalText(s.templateId) &&
       (s.kind === 'planned' || s.kind === 'ad_hoc') &&

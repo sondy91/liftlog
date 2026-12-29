@@ -94,7 +94,13 @@ h3 { letter-spacing: -.04em; }
 .plan-exercises { padding: 0; margin: 0; list-style: none; font-size: .85rem; font-weight: 650; line-height: 1.6; }
 .plan-exercises li { margin-bottom: 5px; }
 .plan-more { font-size: .72rem; margin: 5px 0 24px; opacity: .8; }
+.plan-actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
 .plan-start { width: 100%; justify-content: space-between; background: #fff; color: inherit; border-radius: 12px; font-size: .83rem; margin-top: auto; }
+.plan-edit { width: 100%; }
+.new-plan { margin-bottom: 16px; }
+.template-items { list-style: none; padding: 0; display: grid; gap: 16px; }
+.template-item-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.template-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .plan-start:hover { color: #fff; background: #5435c8; }
 .plan-color-1 .plan-start:hover { background: #156456; }
 .plan-color-2 .plan-start:hover { background: #8b4f2b; }

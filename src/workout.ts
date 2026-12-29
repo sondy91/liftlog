@@ -7,7 +7,7 @@ export function emptyNotes() {
 
 export function itemFromExercise(
   exercise: Exercise,
-  opts?: { sets?: number; targetReps?: number; restSec?: number; setupNotes?: string },
+  opts?: { sets?: number; targetReps?: number; targetWeightKg?: number | null; restSec?: number; setupNotes?: string },
   previous?: PreviousPerformance | null,
 ): SessionItem {
   const sets = opts?.sets ?? exercise.defaultSets
@@ -20,7 +20,9 @@ export function itemFromExercise(
     restSec: opts?.restSec ?? exercise.defaultRestSec,
     sets: Array.from({ length: sets }, (_, index) => ({
       reps,
-      weightKg: previous?.sets[Math.min(index, previous.sets.length - 1)]?.weightKg ?? null,
+      weightKg: opts?.targetWeightKg !== undefined
+        ? opts.targetWeightKg
+        : previous?.sets[Math.min(index, previous.sets.length - 1)]?.weightKg ?? null,
       rir: null,
       done: false,
     })),

@@ -55,6 +55,9 @@ export type TemplateItem = {
   exerciseId: string
   sets: number
   targetReps: number
+  targetRepsMin?: number
+  targetRepsMax?: number
+  targetWeightKg?: number | null
   restSec: number
   setupNotes?: string
 }

@@ -35,8 +35,10 @@ export async function startFromTemplate(template: Template): Promise<string> {
     for (const row of template.items) {
       const exercise = map.get(row.exerciseId)
       if (!exercise) continue
-      session.items.push(itemFromExercise(exercise, row,
-        previousPerformance(history, exercise.id, session)))
+      session.items.push(itemFromExercise(exercise, {
+        ...row,
+        targetReps: row.targetRepsMax ?? row.targetReps,
+      }, previousPerformance(history, exercise.id, session)))
     }
     await db.sessions.put(session)
     return session.id
