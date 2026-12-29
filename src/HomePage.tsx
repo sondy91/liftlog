@@ -14,11 +14,13 @@ export function HomePage() {
   const exercisesQuery = useLive(() => db.exercises.toArray(), [])
   const liveQuery = useLive(() => db.sessions.where('status').equals('in_progress').first(), [])
   const lastQuery = useLive(() => db.sessions.where('status').equals('done').toArray().then((sessions) => sessions.sort(compareSessionsNewestFirst)[0]), [])
+  const profileQuery = useLive(() => db.profile.get('solo'), [])
   const templates = templatesQuery.value ?? []
   const exercises = exercisesQuery.value ?? []
   const live = liveQuery.value
   const last = lastQuery.value
-  const queryError = templatesQuery.error || exercisesQuery.error || liveQuery.error || lastQuery.error
+  const paceFactor = profileQuery.value?.paceFactor
+  const queryError = templatesQuery.error || exercisesQuery.error || liveQuery.error || lastQuery.error || profileQuery.error
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const map = new Map(exercises.map((exercise: Exercise) => [exercise.id, exercise]))
@@ -77,7 +79,7 @@ export function HomePage() {
         <div className="plan-grid">
           {templates.map((template, index) => (
             <article className={`plan-card plan-color-${index % 3}`} key={template.id}>
-              <div className="plan-top"><span className="plan-symbol"><Icon name="exercises" /></span><span className="duration-chip"><Icon name="clock" />~{Math.ceil(templateDurationSec(template, map) / 60)} min</span></div>
+              <div className="plan-top"><span className="plan-symbol"><Icon name="exercises" /></span><span className="duration-chip"><Icon name="clock" />~{Math.ceil(templateDurationSec(template, map, paceFactor) / 60)} min</span></div>
               <h3>{template.name}</h3>
               <p className="plan-meta"><span>{template.items.length} {template.items.length === 1 ? 'exercise' : 'exercises'}</span><span>{template.items.reduce((total, item) => total + item.sets, 0)} sets</span></p>
               <ul className="plan-exercises">{template.items.slice(0, 3).map((item, itemIndex) => <li key={`${item.exerciseId}-${itemIndex}`}>{map.get(item.exerciseId)?.name ?? 'Exercise'}</li>)}</ul>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from './db'
-import { formatDuration, sessionDurationSec, sessionProgress } from './duration'
+import { formatDuration, nextPaceFactor, sessionDurationSec, sessionProgress } from './duration'
 import { completedEffort, isTimedHold } from './holds'
 import { ExercisePicker } from './ExercisePicker'
 import { ExerciseVisual } from './ExerciseVisual'
@@ -86,8 +86,8 @@ function SessionEditor({ id }: { id: string }) {
   const current = items[idx]
   const exercise = current ? map.get(current.exerciseId) : undefined
   const nextEx = items[idx + 1] ? map.get(items[idx + 1].exerciseId) : undefined
-  const remaining = sessionDurationSec(session, map, true)
-  const total = sessionDurationSec(session, map, false)
+  const remaining = sessionDurationSec(session, map, true, profile?.paceFactor)
+  const total = sessionDurationSec(session, map, false, profile?.paceFactor)
   const prog = sessionProgress(session)
   const previous = current ? previousPerformance(history ?? [], current.exerciseId, session) : null
   const workoutName = templates?.find((template) => template.id === session.templateId)?.name ?? 'Ad hoc workout'
@@ -225,6 +225,16 @@ function SessionEditor({ id }: { id: string }) {
       status: 'done',
       completedAt: latest.status === 'done' ? latest.completedAt : Date.now(),
     })))
+    if (saved && live && session.startedAt && profile) {
+      const latest = await db.sessions.get(id)
+      const actualSec = latest?.completedAt && latest.startedAt ? (latest.completedAt - latest.startedAt) / 1000 : 0
+      const estimatedSec = sessionDurationSec(latest ?? session, map, false)
+      await persist(db.profile.put({
+        ...profile,
+        paceFactor: nextPaceFactor(profile.paceFactor, estimatedSec, actualSec),
+        updatedAt: Date.now(),
+      }))
+    }
     if (saved) nav('/history')
   }
 

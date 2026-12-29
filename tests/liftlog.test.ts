@@ -63,6 +63,8 @@ const { exportReminder } =
   await runner.ssrLoadModule('/src/storageSafety.ts') as typeof import('../src/storageSafety.ts')
 const { exerciseRecords, sessionDurationMs, sessionVolume, trendDirection, exerciseTrend } =
   await runner.ssrLoadModule('/src/progress.ts') as typeof import('../src/progress.ts')
+const { applyPace, nextPaceFactor, SETUP_SEC, TRANSITION_SEC, templateDurationSec } =
+  await runner.ssrLoadModule('/src/duration.ts') as typeof import('../src/duration.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -457,6 +459,19 @@ test('seeded exercise metadata fills missing fields without overwriting user edi
   assert.deepEqual(squat.formCues, ['Keep my cue'])
   assert.equal(squat.movementPattern, 'squat')
   assert.deepEqual(missingSeedMeta({ ...squat, movementPattern: 'custom' }, SEED_EXERCISE_META.squat).movementPattern, undefined)
+})
+
+test('duration estimates include setup, transitions and learned pacing', () => {
+  const map = new Map([['row', exercise]])
+  const template = { id: 't', name: 'T', updatedAt: 1, items: [
+    { exerciseId: 'row', sets: 1, targetReps: 8, restSec: 90 },
+    { exerciseId: 'row', sets: 1, targetReps: 8, restSec: 90 },
+  ] }
+  const base = templateDurationSec(template, map)
+  assert.equal(base, (24 + 90) * 2 + SETUP_SEC + TRANSITION_SEC)
+  assert.equal(applyPace(base, 0.5), base * 0.5)
+  assert.equal(nextPaceFactor(null, 100, 50), 0.5)
+  assert.ok(nextPaceFactor(1, 100, 50) < 1)
 })
 
 test('progress summaries report duration, volume, records and a restrained trend', () => {

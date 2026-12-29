@@ -41,6 +41,7 @@ export type Profile = {
   measurements?: BodyMeasurements
   lastExportedAt?: number | null
   storagePersisted?: boolean
+  paceFactor?: number | null
   updatedAt: number
 }
 
