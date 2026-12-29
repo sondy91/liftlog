@@ -93,7 +93,7 @@ These slices keep Dexie as the only store. New session and template fields are o
 6. **Beginner load discovery.** First-time lifts show plain-language steps for finding a starting weight.
 7. **Exercise history.** Each exercise page lists completed past sets. History includes a pain-notes overview.
 
-Still out of scope: progression suggestions, volume dashboards, Foodlog Pixel camera testing, and unrelated polish. Device installation and offline lifecycle remain later work.
+Device installation and offline lifecycle remained later work after those slices.
 
 ## Delivered remaining slices
 
