@@ -59,7 +59,9 @@ export function readBackup(value: unknown): BackupFile {
     nullable(profile.weightKg) && text(profile.notes) && number(profile.updatedAt) &&
     experience(profile.experience) && goal(profile.goal) &&
     (profile.equipment === undefined || strings(profile.equipment)) &&
-    measurements(profile.measurements))
+    measurements(profile.measurements) &&
+    (profile.lastExportedAt === undefined || profile.lastExportedAt === null || number(profile.lastExportedAt)) &&
+    (profile.storagePersisted === undefined || typeof profile.storagePersisted === 'boolean'))
   const valid = number(value.exportedAt) && validProfile &&
     validTable(value.weighIns, (w) => date(w.date) && nonnegative(w.weightKg)) &&
     validTable(value.exercises, (e) => text(e.name) && strings(e.muscles) && text(e.equipment) &&

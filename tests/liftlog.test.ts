@@ -59,6 +59,8 @@ const { isTimedHold, setEffort } =
   await runner.ssrLoadModule('/src/holds.ts') as typeof import('../src/holds.ts')
 const { missingSeedMeta, SEED_EXERCISE_META } =
   await runner.ssrLoadModule('/src/exerciseMeta.ts') as typeof import('../src/exerciseMeta.ts')
+const { exportReminder } =
+  await runner.ssrLoadModule('/src/storageSafety.ts') as typeof import('../src/storageSafety.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -283,6 +285,12 @@ test('backing out of a blank historical log deletes it, but keeps a log with exe
   await db.sessions.put(kept)
   assert.equal(await discardBlankLog(kept.id), false)
   assert.equal((await db.sessions.get(kept.id))?.items.length, 1)
+})
+
+test('backup reminder appears when no export exists or the last export is stale', () => {
+  assert.match(exportReminder(null, 1_000) ?? '', /Export a backup/)
+  assert.equal(exportReminder(1_000, 1_000 + 2 * 24 * 60 * 60 * 1000), null)
+  assert.match(exportReminder(1_000, 1_000 + 15 * 24 * 60 * 60 * 1000) ?? '', /two weeks/)
 })
 
 test('profile backups keep optional experience, goal, equipment and measurements', () => {

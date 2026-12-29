@@ -51,6 +51,8 @@ export async function buildBackup(): Promise<BackupFile> {
 
 export async function exportBackup(): Promise<void> {
   const data = await buildBackup()
+  const profile = await db.profile.get('solo')
+  if (profile) await db.profile.put({ ...profile, lastExportedAt: Date.now(), updatedAt: Date.now() })
   const json = JSON.stringify(data, null, 2)
   const file = new File([json], 'liftlog-backup.json', { type: 'application/json' })
   const nav = navigator as Navigator & {

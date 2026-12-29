@@ -352,6 +352,8 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .backup-panel .row-btns button { flex: 1; font-size: .75rem; }
 .backup-file { margin-top: 20px; }
 .backup-status { padding: 12px; background: #edf6f2; color: #327a60; border-radius: 10px; font-size: .8rem; }
+.backup-reminder { padding: 12px; background: #fff6e8; color: #8a5a12; border-radius: 10px; font-size: .8rem; margin-bottom: 16px; }
+.backup-panel .wide { width: 100%; margin-bottom: 10px; }
 .equipment-picks { border: 0; padding: 0; margin: 0 0 16px; }
 .equipment-picks legend { font-size: .75rem; font-weight: 700; margin-bottom: 8px; }
 .check-row { display: flex; align-items: center; gap: 8px; min-height: 40px; text-transform: capitalize; }

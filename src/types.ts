@@ -39,6 +39,8 @@ export type Profile = {
   goal?: Goal | null
   equipment?: string[]
   measurements?: BodyMeasurements
+  lastExportedAt?: number | null
+  storagePersisted?: boolean
   updatedAt: number
 }
 

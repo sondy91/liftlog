@@ -5,6 +5,7 @@ import { nid } from './id'
 import { Icon } from './Icon'
 import type { BodyMeasurements, Experience, Goal, Profile, Units } from './types'
 import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, sameDisplayedWeight, todayISO, trimNum } from './units'
+import { exportReminder, requestPersistentStorage } from './storageSafety'
 import { useLive } from './useLive'
 
 const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell'] as const
@@ -31,6 +32,7 @@ export function ProfilePage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const [saveError, setSaveError] = useState('')
+  const [storageMsg, setStorageMsg] = useState('')
 
   if (profileQuery.error || weighInsQuery.error) {
     return <main className="page"><p className="save-error" role="alert">{profileQuery.error || weighInsQuery.error}</p></main>
@@ -43,6 +45,7 @@ export function ProfilePage() {
   const equipment = profile.equipment ?? []
   const measurements = profile.measurements ?? {}
   const lengthUnit = units === 'lb' ? 'in' : 'cm'
+  const reminder = exportReminder(profile.lastExportedAt)
 
   async function save(partial: Partial<Profile>) {
     try {
@@ -144,7 +147,13 @@ export function ProfilePage() {
         <section className="surface-panel backup-panel">
           <div className="panel-heading"><span className="guide-icon mint-icon"><Icon name="download" /></span><h2>Your data, to go</h2></div>
           <p className="hint">Keep a copy of your profile, exercises, plans and workout history. Restore it here or on another device.</p>
-          <button type="button" className="wide" onClick={() => void exportBackup().catch(() => setMsg('Could not export the backup. Please try again.'))}><Icon name="download" />Export backup</button>
+          {reminder ? <p className="backup-reminder" role="status">{reminder}</p> : <p className="hint">Last backup: {new Date(profile.lastExportedAt!).toLocaleString()}</p>}
+          <button type="button" className="wide" onClick={() => void exportBackup().then(() => setMsg('Backup exported.')).catch(() => setMsg('Could not export the backup. Please try again.'))}><Icon name="download" />Export backup</button>
+          <button type="button" className="ghost wide" onClick={() => void requestPersistentStorage().then(async (granted) => {
+            await save({ storagePersisted: granted })
+            setStorageMsg(granted ? 'Persistent storage granted. Keep exporting backups too.' : 'The browser did not grant persistent storage. Export backups regularly.')
+          })}>Request persistent storage</button>
+          {storageMsg ? <p className="hint" role="status">{storageMsg}</p> : profile.storagePersisted ? <p className="hint">Persistent storage is on for this browser.</p> : null}
           <label className="file-label backup-file">Restore a JSON backup<input ref={fileRef} type="file" accept="application/json,.json" /></label>
           <div className="row-btns"><button type="button" className="ghost" onClick={() => void onImport('merge')}>Merge backup</button><button type="button" className="ghost" onClick={() => void onImport('replace')}>Replace all data</button></div>
           {msg ? <p className="backup-status" role="status">{msg}</p> : null}
