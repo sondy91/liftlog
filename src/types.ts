@@ -18,12 +18,27 @@ export type VisualKind =
   | 'cable'
   | 'fly'
 
+export type Experience = 'beginner' | 'returning' | 'intermediate' | 'advanced'
+export type Goal = 'strength' | 'muscle' | 'general' | 'fat_loss'
+
+export type BodyMeasurements = {
+  waistCm?: number | null
+  chestCm?: number | null
+  hipsCm?: number | null
+  armCm?: number | null
+  thighCm?: number | null
+}
+
 export type Profile = {
   id: 'solo'
   units: Units
   heightCm: number | null
   weightKg: number | null
   notes: string
+  experience?: Experience | null
+  goal?: Goal | null
+  equipment?: string[]
+  measurements?: BodyMeasurements
   updatedAt: number
 }
 

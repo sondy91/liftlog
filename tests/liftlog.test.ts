@@ -283,6 +283,24 @@ test('backing out of a blank historical log deletes it, but keeps a log with exe
   assert.equal((await db.sessions.get(kept.id))?.items.length, 1)
 })
 
+test('profile backups keep optional experience, goal, equipment and measurements', () => {
+  const parsed = readBackup({
+    version: 2, exportedAt: 1, weighIns: [], exercises: [], templates: [], sessions: [], media: [],
+    profile: {
+      id: 'solo', units: 'lb', heightCm: 180, weightKg: 80, notes: '', updatedAt: 1,
+      experience: 'beginner', goal: 'strength', equipment: ['dumbbell'],
+      measurements: { waistCm: 80 },
+    },
+  })
+  assert.equal(parsed.profile?.experience, 'beginner')
+  assert.deepEqual(parsed.profile?.equipment, ['dumbbell'])
+  assert.equal(parsed.profile?.measurements?.waistCm, 80)
+  const legacy = readBackup(backup({
+    profile: { id: 'solo', units: 'kg', heightCm: null, weightKg: null, notes: '', updatedAt: 1 },
+  }))
+  assert.equal(legacy.profile?.experience, undefined)
+})
+
 test('profile weight blur appends a weigh-in only when the displayed weight changed', async () => {
   const previous = displayToKg(180, 'lb')
   assert.equal(sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb'), true)

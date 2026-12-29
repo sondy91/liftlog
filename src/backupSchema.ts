@@ -46,9 +46,19 @@ export function readBackup(value: unknown): BackupFile {
     throw new Error('Not a supported Liftlog backup (expected version 1 or 2).')
   }
   const profile = value.profile
+  const experience = (value: unknown) => value === undefined || value === null ||
+    value === 'beginner' || value === 'returning' || value === 'intermediate' || value === 'advanced'
+  const goal = (value: unknown) => value === undefined || value === null ||
+    value === 'strength' || value === 'muscle' || value === 'general' || value === 'fat_loss'
+  const measurements = (value: unknown) => value === undefined || (row(value) &&
+    ['waistCm', 'chestCm', 'hipsCm', 'armCm', 'thighCm'].every((key) =>
+      value[key] === undefined || nullable(value[key])))
   const validProfile = profile === null || (row(profile) && profile.id === 'solo' &&
     (profile.units === 'lb' || profile.units === 'kg') && nullable(profile.heightCm) &&
-    nullable(profile.weightKg) && text(profile.notes) && number(profile.updatedAt))
+    nullable(profile.weightKg) && text(profile.notes) && number(profile.updatedAt) &&
+    experience(profile.experience) && goal(profile.goal) &&
+    (profile.equipment === undefined || strings(profile.equipment)) &&
+    measurements(profile.measurements))
   const valid = number(value.exportedAt) && validProfile &&
     validTable(value.weighIns, (w) => date(w.date) && nonnegative(w.weightKg)) &&
     validTable(value.exercises, (e) => text(e.name) && strings(e.muscles) && text(e.equipment) &&
