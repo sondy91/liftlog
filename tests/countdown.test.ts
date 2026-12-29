@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeCountdown, countdownRemaining, createCountdown, tickCountdown } from '../src/countdown.ts'
+import { parseSetField, shouldPersistSetField } from '../src/setInput.ts'
 
 test('countdown uses a deadline so delayed ticks do not extend rest', () => {
   const timer = createCountdown(90, 1000)
@@ -94,4 +95,16 @@ test('expired pause and zero-length countdowns cannot produce negative time', ()
     assert.equal(empty.phase, 'finished')
     assert.equal(countdownRemaining(empty, 1000), 0)
   }
+})
+
+test('invalid set keystrokes stay uncommitted so saved values are not wiped', () => {
+  assert.deepEqual(parseSetField('weight', '135'), { status: 'value', value: 135 })
+  assert.deepEqual(parseSetField('weight', '12.5'), { status: 'value', value: 12.5 })
+  assert.deepEqual(parseSetField('weight', ''), { status: 'empty' })
+  assert.equal(parseSetField('weight', '12.').status, 'incomplete')
+  assert.equal(parseSetField('weight', '12a').status, 'invalid')
+  assert.equal(parseSetField('reps', '8.5').status, 'invalid')
+  assert.equal(parseSetField('rir', '6').status, 'invalid')
+  assert.equal(shouldPersistSetField(parseSetField('weight', '12a')), false)
+  assert.equal(shouldPersistSetField(parseSetField('reps', '8')), true)
 })

@@ -10,6 +10,7 @@ import { PreviousPerformance } from './PreviousPerformance'
 import { Elapsed, RestTimer } from './RestTimer'
 import { addSessionExercise, clampItemIndex, deleteSession, discardBlankLog, discardInProgress, moveSessionItem, nextIndexAfterSkip, removeSessionItem, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
+import { persistableSetValue, type SetField } from './setInput'
 import type { Exercise, SessionItem, SessionRestTimer } from './types'
 import { displayToKg } from './units'
 import { useLive } from './useLive'
@@ -122,11 +123,9 @@ function SessionEditor({ id }: { id: string }) {
     }
   }
 
-  function setField(si: number, field: 'reps' | 'weight' | 'rir', raw: string) {
-    const value = raw === '' ? null : Number(raw)
-    const valid = value != null && Number.isFinite(value) && value >= 0 &&
-      (field === 'weight' || Number.isInteger(value)) && (field !== 'rir' || value <= 5)
-    const parsed = valid ? value : null
+  function setField(si: number, field: SetField, raw: string) {
+    const parsed = persistableSetValue(field, raw)
+    if (parsed === undefined) return
     void persist(updateItem((item) => ({
       ...item,
       sets: item.sets.map((set, i) => {

@@ -474,17 +474,38 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
   .profile-layout .profile-body { grid-row: auto; }
 }
 
+@media (max-width: 430px) {
+  .session-page { padding-inline: 16px; }
+  .set-columns { display: none; }
+  .sets .set {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "n n done"
+      "weight reps rir";
+    gap: 8px;
+    padding: 12px 10px;
+    text-align: left;
+  }
+  .set-n { grid-area: n; text-align: left; }
+  .set-n::before { content: "Set "; }
+  .set-weight { grid-area: weight; }
+  .set-reps { grid-area: reps; }
+  .set select { grid-area: rir; }
+  .set-done { grid-area: done; justify-self: end; width: 48px; }
+  .set input, .set select { font-size: 1.05rem; min-height: 48px; }
+  .set-edit { flex-wrap: wrap; }
+  .set-editor { padding-inline: 8px; }
+}
+
 @media (max-width: 360px) {
   .page { padding-inline: 18px; }
   .site-header { padding-inline: 18px; }
-  .session-page { padding-inline: 14px; }
-  .set-columns, .sets .set { gap: 5px; grid-template-columns: 19px minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .8fr) 44px; }
-  .set-done { width: 44px; }
-  .set-editor { padding-inline: 7px; }
-  .set input, .set select { font-size: .95rem; }
-  .set-columns small { display: block; }
+  .session-page { padding-inline: 12px; }
+  .set-editor { padding-inline: 6px; }
+  .sets .set { padding: 10px 8px; gap: 6px; }
+  .set input, .set select { font-size: 1rem; }
   .plan-card { padding: 20px; }
-  .session-footer { padding-inline: 14px; }
+  .session-footer { padding-inline: 12px; }
   .session-actions .skip-exercise { font-size: .66rem; padding: 10px; }
 }
 
