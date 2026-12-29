@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { missingSeedMeta, SEED_EXERCISE_META } from './exerciseMeta'
 import { SEED_EXERCISES, SEED_TEMPLATE_ADDITIONS, SEED_TEMPLATES } from './seed'
 import { upgradeExercise, upgradeSession } from './dataMigration'
 import type { Exercise, MediaRow, Profile, Session, Template, WeighIn } from './types'
@@ -49,6 +50,10 @@ export async function ensureSeed(): Promise<void> {
     if (count === 0) {
       await db.exercises.bulkAdd(SEED_EXERCISES)
     } else {
+      for (const exercise of await db.exercises.toArray()) {
+        const patch = missingSeedMeta(exercise, SEED_EXERCISE_META[exercise.id])
+        if (Object.keys(patch).length) await db.exercises.update(exercise.id, { ...patch, updatedAt: Date.now() })
+      }
       const plank = await db.exercises.get('plank')
       if (plank && (plank.logMode == null || (plank.logMode === 'time' && plank.defaultReps === 8))) {
         await db.exercises.update('plank', {

@@ -193,6 +193,7 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .history .discard-workout { align-self: flex-end; margin: 0 0 12px; }
 .pain-overview { margin: 8px 0 28px; }
 .exercise-history { grid-column: 1 / -1; }
+.form-cues { margin: 0 0 16px; padding-left: 1.2rem; color: var(--muted); font-size: .82rem; line-height: 1.55; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }

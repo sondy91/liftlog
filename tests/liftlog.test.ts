@@ -57,6 +57,8 @@ const { createCustomExercise } =
   await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
 const { isTimedHold, setEffort } =
   await runner.ssrLoadModule('/src/holds.ts') as typeof import('../src/holds.ts')
+const { missingSeedMeta, SEED_EXERCISE_META } =
+  await runner.ssrLoadModule('/src/exerciseMeta.ts') as typeof import('../src/exerciseMeta.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -430,6 +432,19 @@ test('plank and custom holds log seconds without rewriting older rep-based sets'
   await db.exercises.update('plank', { logMode: undefined, defaultReps: 8 })
   await ensureSeed()
   assert.equal((await db.exercises.get('plank'))?.defaultReps, 30)
+})
+
+test('seeded exercise metadata fills missing fields without overwriting user edits', async () => {
+  await db.exercises.put({
+    ...exercise, id: 'squat', name: 'Back squat', muscles: ['quads'], setupNotes: 'My squat cue',
+    formCues: ['Keep my cue'], updatedAt: 9,
+  })
+  await ensureSeed()
+  const squat = (await db.exercises.get('squat'))!
+  assert.equal(squat.setupNotes, 'My squat cue')
+  assert.deepEqual(squat.formCues, ['Keep my cue'])
+  assert.equal(squat.movementPattern, 'squat')
+  assert.deepEqual(missingSeedMeta({ ...squat, movementPattern: 'custom' }, SEED_EXERCISE_META.squat).movementPattern, undefined)
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

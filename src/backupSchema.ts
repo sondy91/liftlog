@@ -67,7 +67,13 @@ export function readBackup(value: unknown): BackupFile {
       integer(e.defaultSets) && Number(e.defaultSets) > 0 && integer(e.defaultReps) &&
       nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt) &&
       (e.userCreated === undefined || typeof e.userCreated === 'boolean') &&
-      (e.logMode === undefined || e.logMode === 'reps' || e.logMode === 'time')) &&
+      (e.logMode === undefined || e.logMode === 'reps' || e.logMode === 'time') &&
+      optionalText(e.movementPattern) &&
+      (e.primaryMuscles === undefined || strings(e.primaryMuscles)) &&
+      (e.secondaryMuscles === undefined || strings(e.secondaryMuscles)) &&
+      (e.formCues === undefined || strings(e.formCues)) &&
+      (e.suggestedRepsMin === undefined || integer(e.suggestedRepsMin)) &&
+      (e.suggestedRepsMax === undefined || integer(e.suggestedRepsMax))) &&
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&

@@ -1,3 +1,4 @@
+import { SEED_EXERCISE_META } from './exerciseMeta'
 import type { Exercise, Template, VisualKind } from './types'
 
 const now = 1
@@ -26,6 +27,7 @@ function ex(
     defaultRestSec: rest,
     secPerSetEstimate: null,
     updatedAt: now,
+    ...SEED_EXERCISE_META[id],
     ...extra,
   }
 }

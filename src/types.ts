@@ -65,6 +65,12 @@ export type Exercise = {
   defaultRestSec: number
   secPerSetEstimate: number | null
   logMode?: LogMode
+  movementPattern?: string
+  primaryMuscles?: string[]
+  secondaryMuscles?: string[]
+  formCues?: string[]
+  suggestedRepsMin?: number
+  suggestedRepsMax?: number
   userCreated?: boolean
   updatedAt: number
 }
