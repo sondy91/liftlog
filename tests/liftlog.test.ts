@@ -61,6 +61,8 @@ const { missingSeedMeta, SEED_EXERCISE_META } =
   await runner.ssrLoadModule('/src/exerciseMeta.ts') as typeof import('../src/exerciseMeta.ts')
 const { exportReminder } =
   await runner.ssrLoadModule('/src/storageSafety.ts') as typeof import('../src/storageSafety.ts')
+const { exerciseRecords, sessionDurationMs, sessionVolume, trendDirection, exerciseTrend } =
+  await runner.ssrLoadModule('/src/progress.ts') as typeof import('../src/progress.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -455,6 +457,17 @@ test('seeded exercise metadata fills missing fields without overwriting user edi
   assert.deepEqual(squat.formCues, ['Keep my cue'])
   assert.equal(squat.movementPattern, 'squat')
   assert.deepEqual(missingSeedMeta({ ...squat, movementPattern: 'custom' }, SEED_EXERCISE_META.squat).movementPattern, undefined)
+})
+
+test('progress summaries report duration, volume, records and a restrained trend', () => {
+  const first = workout('p1', '2026-10-10', { startedAt: 0, completedAt: 120000 })
+  const second = workout('p2', '2026-10-12', { startedAt: 0, completedAt: 180000 })
+  second.items[0].sets = [{ weightKg: 25, reps: 8, done: true }]
+  const map = new Map([['row', exercise]])
+  assert.equal(sessionDurationMs(first), 120000)
+  assert.equal(sessionVolume(first, map), 160)
+  assert.equal(exerciseRecords([first, second], 'row', false).bestWeightKg, 25)
+  assert.equal(trendDirection(exerciseTrend([first, second], 'row', false)), 'up')
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

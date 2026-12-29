@@ -7,6 +7,7 @@ import { Icon } from './Icon'
 import { nid } from './id'
 import { formatEffort, isTimedHold } from './holds'
 import { exerciseHistory } from './performance'
+import { exerciseRecords, exerciseTrend, trendDirection } from './progress'
 import { formatWeight } from './units'
 import { useLive } from './useLive'
 
@@ -19,6 +20,10 @@ export function ExerciseDetailPage() {
   const sessionsQuery = useLive(() => db.sessions.where('status').equals('done').toArray(), [])
   const profile = useLive(() => db.profile.get('solo'), [])
   const history = exerciseHistory(sessionsQuery.value ?? [], id ?? '')
+  const timed = isTimedHold(exercise)
+  const records = exerciseRecords(sessionsQuery.value ?? [], id ?? '', timed)
+  const trend = exerciseTrend(sessionsQuery.value ?? [], id ?? '', timed)
+  const direction = trendDirection(trend)
   const units = profile.value?.units ?? 'lb'
   if (!id) return null
   if (exerciseQuery.error) return <main className="page"><p className="save-error" role="alert">{exerciseQuery.error}</p></main>
@@ -63,6 +68,17 @@ export function ExerciseDetailPage() {
         <section className="surface-panel"><div className="panel-heading"><span className="guide-icon"><Icon name="book" /></span><h2>Exercise guide</h2></div><p className="instruction-text">{exercise.setupNotes || 'Add instructions for this exercise.'}</p>{exercise.formCues?.length ? <ul className="form-cues">{exercise.formCues.map((cue) => <li key={cue}>{cue}</li>)}</ul> : null}<div className="exercise-defaults"><span><strong>{exercise.defaultSets} × {exercise.defaultReps}{isTimedHold(exercise) ? 's' : ''}</strong>Default sets & {isTimedHold(exercise) ? 'seconds' : 'reps'}</span><span><strong>{formatDuration(exercise.defaultRestSec)}</strong>Rest between sets</span>{exercise.suggestedRepsMin != null && exercise.suggestedRepsMax != null ? <span><strong>{exercise.suggestedRepsMin}–{exercise.suggestedRepsMax}{isTimedHold(exercise) ? 's' : ''}</strong>Suggested {isTimedHold(exercise) ? 'hold' : 'rep'} range</span> : null}</div><details className="disclosure"><summary>Edit instructions<Icon name="chevron" /></summary><label className="block">Exercise instructions<textarea rows={5} value={exercise.setupNotes} onChange={(event) => void saveNotes('setupNotes', event.target.value)} /></label></details></section>
         <section className="surface-panel setup-panel"><div className="panel-heading"><span className="guide-icon mint-icon"><Icon name="settings" /></span><h2>Your setup</h2></div><p className="hint">Save the settings that work for you. They’ll appear in new workouts.</p><label className="block">Personal setup notes<textarea rows={4} value={exercise.personalSetupNotes ?? ''} placeholder="Seat position, safety bars, bench angle…" onChange={(event) => void saveNotes('personalSetupNotes', event.target.value)} /></label><span className="saved-note"><Icon name="shield" />Saved on this device</span></section>
         <section className="surface-panel media-panel"><h2>Demonstration</h2>{exercise.mediaKind === 'blob' ? <ExerciseVisual exercise={exercise} /> : <p className="hint">Add a demonstration you can reference offline.</p>}<label className="file-label">{exercise.mediaKind === 'blob' ? 'Replace demonstration' : 'Add an image or GIF'}<input type="file" accept="image/*" onChange={(event) => void onFile(event.target.files?.[0])} /></label>{exercise.mediaKind === 'blob' ? <button type="button" className="ghost" onClick={() => void clearMedia()}>Remove demonstration</button> : null}</section>
+        <section className="surface-panel">
+          <div className="panel-heading"><span className="guide-icon"><Icon name="history" /></span><h2>Records and trend</h2></div>
+          {records.bestEffort == null && records.bestWeightKg == null ? <p className="hint">Finish a workout with this exercise to see records.</p> : <>
+            <div className="exercise-defaults">
+              {records.bestWeightKg != null ? <span><strong>{formatWeight(records.bestWeightKg, units)}</strong>Best load</span> : null}
+              {records.bestEffort != null ? <span><strong>{records.bestEffort}{timed ? 's' : ''}</strong>Best {timed ? 'hold' : 'reps'}</span> : null}
+            </div>
+            <p className="hint">{direction === 'none' ? 'Need two completed sessions to compare.' : direction === 'up' ? 'Latest session is ahead of the one before it.' : direction === 'down' ? 'Latest session is behind the one before it.' : 'Latest session matches the one before it.'}</p>
+            <ul className="trend-list">{trend.map((point) => <li key={point.date}>{point.date}: {point.bestWeightKg != null ? formatWeight(point.bestWeightKg, units) : '—'} × {point.bestEffort ?? '—'}{timed ? 's' : ''}</li>)}</ul>
+          </>}
+        </section>
         <section className="surface-panel exercise-history">
           <div className="panel-heading"><span className="guide-icon"><Icon name="history" /></span><h2>History</h2></div>
           {history.length ? <ul className="history">{history.map((entry, index) => (
