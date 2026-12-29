@@ -191,6 +191,8 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .exercise-edit { margin-top: 12px; }
 .history li { display: flex; flex-direction: column; align-items: stretch; }
 .history .discard-workout { align-self: flex-end; margin: 0 0 12px; }
+.pain-overview { margin: 8px 0 28px; }
+.exercise-history { grid-column: 1 / -1; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }

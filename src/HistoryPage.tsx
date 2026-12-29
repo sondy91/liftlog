@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from './db'
 import { Icon } from './Icon'
-import { compareSessionsNewestFirst } from './performance'
+import { compareSessionsNewestFirst, painNotes } from './performance'
 import { deleteSession, startEmpty } from './session'
 import type { Exercise, Session } from './types'
 import { todayISO } from './units'
@@ -16,6 +16,7 @@ export function HistoryPage() {
   const exercises = exercisesQuery.value ?? []
   const completedCount = sessions.filter((session) => session.status === 'done').length
   const map = new Map(exercises.map((exercise: Exercise) => [exercise.id, exercise]))
+  const pains = painNotes(sessions)
   const [logDate, setLogDate] = useState(todayISO)
   const [error, setError] = useState('')
   async function remove(session: Session) {
@@ -47,6 +48,17 @@ export function HistoryPage() {
         <label className="block">Workout date<input type="date" value={logDate} onChange={(event) => setLogDate(event.target.value)} /></label>
         <div className="row-btns"><button type="button" onClick={() => void logWorkout(logDate)}><Icon name="calendar" />Log a workout</button><button type="button" className="ghost" onClick={() => void logWorkout(todayISO())}><Icon name="plus" />Log today without a timer</button></div>
       </div>
+      <section className="pain-overview" aria-labelledby="pain-heading">
+        <div className="section-heading"><h2 id="pain-heading">Pain notes</h2><span>{pains.length} {pains.length === 1 ? 'note' : 'notes'}</span></div>
+        {pains.length ? <ul className="history">{pains.map((note, index) => (
+          <li key={`${note.sessionId}-${note.exerciseId}-${index}`}>
+            <Link to={`/session/${note.sessionId}`}>
+              <span className="history-copy"><strong className="history-title">{map.get(note.exerciseId)?.name ?? 'Exercise'}</strong><span>{note.date} · {note.pain}</span></span>
+              <Icon name="chevron" />
+            </Link>
+          </li>
+        ))}</ul> : <p className="hint">No pain or discomfort notes yet. You can add them during a workout.</p>}
+      </section>
       <ul className="history">{sessions.map((session) => {
         const date = new Date(`${session.date}T12:00:00`)
         const setsDone = session.items.reduce((total, item) => total + item.sets.filter((set) => set.done).length, 0)

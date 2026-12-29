@@ -51,7 +51,7 @@ const { saveTemplate, moveItem } =
   await runner.ssrLoadModule('/src/templates.ts') as typeof import('../src/templates.ts')
 const { removeSessionItem, moveSessionItem, deleteSession } =
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
-const { compareSessionsNewestFirst } =
+const { compareSessionsNewestFirst, exerciseHistory, painNotes } =
   await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
 const { createCustomExercise } =
   await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
@@ -367,6 +367,20 @@ test('custom exercises save as user-created library records', async () => {
     name: ' ', muscles: 'core', equipment: 'bodyweight', setupNotes: '',
     defaultSets: 3, defaultReps: 8, defaultRestSec: 30,
   }), /name/)
+})
+
+test('exercise history and pain notes list completed work without skipped sessions', () => {
+  const older = workout('hist-old', '2026-10-10')
+  const newer = workout('hist-new', '2026-10-12')
+  newer.items[0].sessionNotes.pain = 'Knee pinch'
+  const skipped = workout('hist-skip', '2026-10-13')
+  skipped.items[0].skipped = true
+  skipped.items[0].sessionNotes.pain = ''
+  const active = workout('hist-live', '2026-10-14', { status: 'in_progress' })
+  const rows = exerciseHistory([older, newer, skipped, active], 'row')
+  assert.deepEqual(rows.map((entry) => entry.sessionId), ['hist-new', 'hist-old'])
+  assert.equal(rows[0].pain, 'Knee pinch')
+  assert.deepEqual(painNotes([older, newer, skipped]).map((note) => note.pain), ['Knee pinch', 'Left elbow'])
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {
