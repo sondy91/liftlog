@@ -89,6 +89,16 @@ export type SessionItem = {
   skipped?: boolean
 }
 
+export type RestTimerPhase = 'running' | 'paused' | 'stopped' | 'ready' | 'finished'
+
+export type SessionRestTimer = {
+  phase: RestTimerPhase
+  durationMs: number
+  remainingMs: number
+  deadline: number | null
+  visible: boolean
+}
+
 export type Session = {
   id: string
   date: string
@@ -98,6 +108,8 @@ export type Session = {
   startedAt?: number
   completedAt?: number
   items: SessionItem[]
+  activeItemIndex?: number
+  restTimer?: SessionRestTimer
   updatedAt: number
 }
 

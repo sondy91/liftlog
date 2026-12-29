@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from './db'
 import { formatDuration, sessionDurationSec, sessionProgress } from './duration'
@@ -8,9 +8,9 @@ import { Icon } from './Icon'
 import { previousPerformance } from './performance'
 import { PreviousPerformance } from './PreviousPerformance'
 import { Elapsed, RestTimer } from './RestTimer'
-import { addSessionExercise, updatePersonalSetup, updateSession, updateSessionItem } from './session'
+import { addSessionExercise, clampItemIndex, discardInProgress, nextIndexAfterSkip, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
-import type { Exercise, SessionItem } from './types'
+import type { Exercise, SessionItem, SessionRestTimer } from './types'
 import { displayToKg } from './units'
 import { useLive } from './useLive'
 import { requestWakeLock } from './wakeLock'
@@ -33,7 +33,9 @@ function SessionEditor({ id }: { id: string }) {
   const [picker, setPicker] = useState(false)
   const [restToken, setRestToken] = useState(0)
   const [showRest, setShowRest] = useState(false)
+  const [restInitial, setRestInitial] = useState<SessionRestTimer | null>(null)
   const [saveError, setSaveError] = useState('')
+  const restored = useRef(false)
   const live = session?.status === 'in_progress'
 
   useEffect(() => {
@@ -57,6 +59,14 @@ function SessionEditor({ id }: { id: string }) {
       void handle?.release()
     }
   }, [live])
+
+  useEffect(() => {
+    if (!session || restored.current) return
+    restored.current = true
+    setIdx(clampItemIndex(session, session.activeItemIndex))
+    setShowRest(Boolean(session.restTimer?.visible))
+    setRestInitial(session.restTimer ?? null)
+  }, [session])
 
   if (session === undefined) return <main className="page">Loading…</main>
   if (!session) return <main className="page">Session gone.</main>
@@ -95,6 +105,9 @@ function SessionEditor({ id }: { id: string }) {
       return { ...item, skipped: false, sets: item.sets.map((set, i) => i === si ? { ...set, done } : set) }
     }))
     if (saved && done && live && current.restSec > 0) {
+      const restTimer = startRestTimer(current.restSec)
+      setRestInitial(restTimer)
+      await persist(saveSessionContinuity(id, { restTimer, activeItemIndex: idx }))
       setShowRest(true)
       setRestToken((token) => token + 1)
     }
@@ -123,9 +136,22 @@ function SessionEditor({ id }: { id: string }) {
     }))
   }
 
+  function persistRest(timer: SessionRestTimer | null) {
+    setRestInitial(timer)
+    if (!live) return
+    void persist(saveSessionContinuity(id, { restTimer: timer, activeItemIndex: idx }))
+  }
+
   function goTo(index: number) {
     setIdx(index)
     setShowRest(false)
+    if (live) void persist(saveSessionContinuity(id, { activeItemIndex: index, restTimer: session.restTimer ? { ...session.restTimer, visible: false } : null }))
+  }
+
+  async function discard() {
+    if (!window.confirm('Discard this in-progress workout? Logged sets will be deleted.')) return
+    const saved = await persist(discardInProgress(id))
+    if (saved) nav('/')
   }
 
   async function finish() {
@@ -140,8 +166,10 @@ function SessionEditor({ id }: { id: string }) {
   async function skip() {
     const saved = await persist(updateItem((item) => ({ ...item, skipped: true })))
     if (!saved) return
-    if (idx < items.length - 1) goTo(idx + 1)
-    else await finish()
+    const latest = await db.sessions.get(id)
+    const next = nextIndexAfterSkip(latest?.items ?? items, idx)
+    if (next === 'finish') await finish()
+    else goTo(next)
   }
 
   async function addExercise(ex: Exercise) {
@@ -162,6 +190,7 @@ function SessionEditor({ id }: { id: string }) {
         <div className="session-title"><strong>{workoutName}</strong><span>{live ? 'Workout in progress' : session.date}</span></div>
         <div className="clocks">{live && session.startedAt ? <Elapsed startedAt={session.startedAt} /> : null}<span>{live ? `~${formatDuration(remaining)} left` : `Est. ${formatDuration(total)}`}</span></div>
       </header>
+      {live ? <button type="button" className="text-button discard-workout" onClick={() => void discard()}>Discard workout</button> : null}
       {saveError ? <p role="alert" className="save-error">{saveError}</p> : null}
       <div className="workout-progress" aria-label="Workout progress">
         <div><span>{prog.setsDone} of {prog.setsTotal} sets saved</span><span>{prog.movesDone} of {prog.movesTotal} exercises complete</span></div>
@@ -186,7 +215,7 @@ function SessionEditor({ id }: { id: string }) {
           <div className="session-layout">
             <div className="session-main">
               {history ? <PreviousPerformance performance={previous} units={units} /> : <p className="hint">Loading previous performance…</p>}
-              {live && showRest ? <RestTimer key={`${current.restSec}-${restToken}`} durationSec={current.restSec} /> : null}
+              {live && showRest ? <RestTimer key={`${current.restSec}-${restToken}`} durationSec={current.restSec} initial={restInitial} onChange={(timer) => persistRest({ ...timer, visible: true })} onSkip={() => { setShowRest(false); persistRest(restInitial ? { ...restInitial, phase: 'stopped', remainingMs: 0, deadline: null, visible: false } : null) }} /> : null}
               {current.skipped ? <p className="hint">Exercise skipped. Complete a set to include it again.</p> : null}
               <section className="set-editor" aria-labelledby="sets-heading">
                 <div className="set-editor-heading"><h2 id="sets-heading">Your sets</h2><span>{current.sets.filter((set) => set.done).length} / {current.sets.length} complete</span></div>

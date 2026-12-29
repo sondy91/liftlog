@@ -42,7 +42,8 @@ await oldDB.table('exercises').put(exercise)
 await oldDB.table('sessions').put(workout('legacy'))
 oldDB.close()
 const { db, ensureSeed } = await runner.ssrLoadModule('/src/db.ts') as typeof import('../src/db.ts')
-const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate } =
+const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate,
+  startEmpty, discardInProgress, nextIndexAfterSkip, saveSessionContinuity } =
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
@@ -137,6 +138,7 @@ test('editing historical setup and saving the workout preserves completion time 
 })
 
 test('template and ad hoc starts both use prior completed loads and current setup', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
   const prior = workout('for-start', '2026-10-14')
   prior.items[0].sets[0] = { weightKg: 30, reps: 7, rir: 1, done: true }
   await db.sessions.put(prior)
@@ -198,6 +200,65 @@ test('version 1 replace and merge imports work and newer local workout notes win
   await updatePersonalSetup('old', 0, 'Local historical setup')
   await importBackup(backup(), 'merge')
   assert.equal((await db.sessions.get('old'))?.items[0].personalSetupNotes, 'Local historical setup')
+})
+
+test('active exercise and rest timer survive a later session write', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
+  const live = workout('continuity', '2026-10-15', { status: 'in_progress', items: [
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: true }] },
+    { exerciseId: 'row', setupNotes: '', restSec: 60, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }] },
+  ] })
+  await db.sessions.put(live)
+  await saveSessionContinuity(live.id, {
+    activeItemIndex: 1,
+    restTimer: { phase: 'paused', durationMs: 90000, remainingMs: 42000, deadline: null, visible: true },
+  })
+  await updateSessionItem(live.id, 1, (item) => ({ ...item, setupNotes: 'Keep going' }))
+  const saved = (await db.sessions.get(live.id))!
+  assert.equal(saved.activeItemIndex, 1)
+  assert.deepEqual(saved.restTimer, { phase: 'paused', durationMs: 90000, remainingMs: 42000, deadline: null, visible: true })
+  assert.equal(saved.items[1].setupNotes, 'Keep going')
+})
+
+test('only one live workout can start, and discard removes it', async () => {
+  await db.sessions.where('status').equals('in_progress').delete()
+  const first = await startEmpty()
+  await assert.rejects(startEmpty(), /already in progress/)
+  await assert.rejects(startFromTemplate({ id: 'a', name: 'A', updatedAt: 1,
+    items: [{ exerciseId: 'row', sets: 2, targetReps: 10, restSec: 60 }] }), /already in progress/)
+  const past = await startEmpty('2026-10-01', false)
+  assert.equal((await db.sessions.get(past))?.status, 'done')
+  await discardInProgress(first)
+  assert.equal(await db.sessions.get(first), undefined)
+  const next = await startEmpty()
+  assert.equal((await db.sessions.get(next))?.status, 'in_progress')
+  await discardInProgress(next)
+})
+
+test('skipping the last exercise does not finish while earlier work remains', () => {
+  const items = [
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }] },
+    { exerciseId: 'row', setupNotes: '', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }], skipped: true },
+  ]
+  assert.equal(nextIndexAfterSkip(items, 1), 0)
+  items[0].sets[0].done = true
+  assert.equal(nextIndexAfterSkip(items, 1), 'finish')
+  assert.equal(nextIndexAfterSkip(items, 0), 1)
+})
+
+test('backup keeps optional continuity fields and still accepts older sessions', async () => {
+  const upgraded = await parseBackupFile(new File([JSON.stringify(backup({
+    sessions: [workout('old', '2026-10-10', {
+      activeItemIndex: 0,
+      restTimer: { phase: 'running', durationMs: 90000, remainingMs: 90000, deadline: 123, visible: true },
+    })],
+  }))], 'timer.json'))
+  assert.equal(upgraded.sessions[0].restTimer?.deadline, 123)
+  assert.equal(readBackup(backup()).sessions[0].activeItemIndex, undefined)
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

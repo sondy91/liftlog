@@ -62,6 +62,30 @@ test('start after stop gives a full new rest period', () => {
   assert.equal(countdownRemaining(timer, 25000), 70000)
 })
 
+test('skip ends rest the same way stop does', () => {
+  const timer = changeCountdown(createCountdown(90, 0), 'skip', 10000)
+  assert.equal(timer.phase, 'stopped')
+  assert.equal(countdownRemaining(timer, 10000), 0)
+  assert.equal(timer.deadline, null)
+})
+
+test('plus and minus 15 seconds keep a running deadline honest', () => {
+  let timer = changeCountdown(createCountdown(90, 0), 'add', 10000)
+  assert.equal(countdownRemaining(timer, 10000), 95000)
+  timer = changeCountdown(timer, 'subtract', 10000)
+  assert.equal(countdownRemaining(timer, 10000), 80000)
+  timer = changeCountdown(createCountdown(10, 0), 'subtract', 0)
+  assert.equal(timer.phase, 'finished')
+  assert.equal(countdownRemaining(timer, 0), 0)
+})
+
+test('adding time after rest completes starts a short extra rest', () => {
+  let timer = tickCountdown(createCountdown(30, 0), 31000)
+  timer = changeCountdown(timer, 'add', 31000)
+  assert.equal(timer.phase, 'running')
+  assert.equal(countdownRemaining(timer, 31000), 15000)
+})
+
 test('expired pause and zero-length countdowns cannot produce negative time', () => {
   const timer = changeCountdown(createCountdown(10, 0), 'pause', 11000)
   assert.equal(timer.phase, 'finished')

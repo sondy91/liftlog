@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { db } from './db'
 import { sessionProgress, templateDurationSec } from './duration'
 import { Icon } from './Icon'
-import { startEmpty, startFromTemplate } from './session'
+import { discardInProgress, startEmpty, startFromTemplate } from './session'
 import type { Exercise, Template } from './types'
 import { useLive } from './useLive'
 
@@ -20,14 +20,30 @@ export function HomePage() {
 
   async function start(template?: Template) {
     if (starting) return
+    if (live) {
+      const resume = window.confirm('You already have a workout in progress. Resume it?')
+      if (resume) nav(`/session/${live.id}`)
+      return
+    }
     setStarting(true)
     setError('')
     try {
       const id = template ? await startFromTemplate(template) : await startEmpty()
       nav(`/session/${id}`)
-    } catch {
-      setError('Could not start your workout. Please try again.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not start your workout. Please try again.')
       setStarting(false)
+    }
+  }
+
+  async function discardLive() {
+    if (!live) return
+    if (!window.confirm('Discard this in-progress workout? Logged sets will be deleted.')) return
+    try {
+      await discardInProgress(live.id)
+      setError('')
+    } catch {
+      setError('Could not discard this workout. Please try again.')
     }
   }
 
@@ -39,11 +55,14 @@ export function HomePage() {
       </header>
       {error ? <p className="save-error" role="alert">{error}</p> : null}
       {live && progress ? (
-        <button type="button" className="resume" onClick={() => nav(`/session/${live.id}`)}>
-          <span className="resume-icon"><Icon name="play" /></span>
-          <span><strong>Pick up where you left off</strong><span>{templates.find((template) => template.id === live.templateId)?.name ?? 'Your workout'}<span className="resume-count">{progress.setsDone} of {progress.setsTotal} sets saved</span></span></span>
-          <Icon name="arrow" />
-        </button>
+        <div className="resume-block">
+          <button type="button" className="resume" onClick={() => nav(`/session/${live.id}`)}>
+            <span className="resume-icon"><Icon name="play" /></span>
+            <span><strong>Pick up where you left off</strong><span>{templates.find((template) => template.id === live.templateId)?.name ?? 'Your workout'}<span className="resume-count">{progress.setsDone} of {progress.setsTotal} sets saved</span></span></span>
+            <Icon name="arrow" />
+          </button>
+          <button type="button" className="text-button discard-workout" onClick={() => void discardLive()}>Discard workout</button>
+        </div>
       ) : null}
       <section aria-labelledby="plans-heading">
         <div className="section-heading"><h2 id="plans-heading">Your workouts</h2><span>{templates.length} {templates.length === 1 ? 'plan' : 'plans'}</span></div>

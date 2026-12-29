@@ -1,12 +1,23 @@
+import { createCountdown } from './countdown'
 import { db } from './db'
 import { nid } from './id'
 import { previousPerformance } from './performance'
-import type { Session, SessionItem, Template } from './types'
+import type { Session, SessionItem, SessionRestTimer, Template } from './types'
 import { todayISO } from './units'
 import { itemFromExercise } from './workout'
 
+export async function inProgressSession(): Promise<Session | undefined> {
+  return db.sessions.where('status').equals('in_progress').first()
+}
+
+async function assertNoInProgress(): Promise<void> {
+  const live = await inProgressSession()
+  if (live) throw new Error('A workout is already in progress.')
+}
+
 export async function startFromTemplate(template: Template): Promise<string> {
   return db.transaction('rw', [db.exercises, db.sessions], async () => {
+    await assertNoInProgress()
     const exercises = await db.exercises.toArray()
     const history = await db.sessions.where('status').equals('done').toArray()
     const map = new Map(exercises.map((exercise) => [exercise.id, exercise]))
@@ -18,6 +29,7 @@ export async function startFromTemplate(template: Template): Promise<string> {
       status: 'in_progress',
       startedAt: Date.now(),
       items: [],
+      activeItemIndex: 0,
       updatedAt: Date.now(),
     }
     for (const row of template.items) {
@@ -32,18 +44,61 @@ export async function startFromTemplate(template: Template): Promise<string> {
 }
 
 export async function startEmpty(date = todayISO(), live = true): Promise<string> {
-  const session: Session = {
-    id: nid(),
-    date,
-    kind: 'ad_hoc',
-    status: live ? 'in_progress' : 'done',
-    startedAt: live ? Date.now() : undefined,
-    completedAt: live ? undefined : Date.now(),
-    items: [],
-    updatedAt: Date.now(),
-  }
-  await db.sessions.put(session)
-  return session.id
+  return db.transaction('rw', db.sessions, async () => {
+    if (live) await assertNoInProgress()
+    const session: Session = {
+      id: nid(),
+      date,
+      kind: 'ad_hoc',
+      status: live ? 'in_progress' : 'done',
+      startedAt: live ? Date.now() : undefined,
+      completedAt: live ? undefined : Date.now(),
+      items: [],
+      activeItemIndex: live ? 0 : undefined,
+      updatedAt: Date.now(),
+    }
+    await db.sessions.put(session)
+    return session.id
+  })
+}
+
+export async function discardInProgress(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, async () => {
+    const session = await db.sessions.get(id)
+    if (!session) throw new Error('This workout no longer exists.')
+    if (session.status !== 'in_progress') throw new Error('Only an in-progress workout can be discarded.')
+    await db.sessions.delete(id)
+  })
+}
+
+export function clampItemIndex(session: Session, index: number | undefined): number {
+  if (!session.items.length) return 0
+  const next = Number.isInteger(index) ? index! : 0
+  return Math.min(Math.max(0, next), session.items.length - 1)
+}
+
+export function nextIndexAfterSkip(items: SessionItem[], skippedIndex: number): number | 'finish' {
+  const unfinished = (item: SessionItem) => !item.skipped && item.sets.some((set) => !set.done)
+  if (skippedIndex < items.length - 1) return skippedIndex + 1
+  const earlier = items.findIndex((item, index) => index !== skippedIndex && unfinished(item))
+  return earlier === -1 ? 'finish' : earlier
+}
+
+export function startRestTimer(seconds: number): SessionRestTimer {
+  return { ...createCountdown(seconds, Date.now()), visible: true }
+}
+
+export async function saveSessionContinuity(
+  id: string,
+  patch: { activeItemIndex?: number; restTimer?: SessionRestTimer | null },
+): Promise<void> {
+  await updateSession(id, (session) => {
+    const next = { ...session }
+    if (patch.activeItemIndex !== undefined) next.activeItemIndex = clampItemIndex(session, patch.activeItemIndex)
+    if (patch.restTimer === null) delete next.restTimer
+    else if (patch.restTimer) next.restTimer = patch.restTimer
+    return next
+  })
 }
 
 // Read and change the latest record in one transaction. A render's snapshot may
