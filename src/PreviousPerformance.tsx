@@ -5,7 +5,23 @@ import type { Units } from './types'
 import { formatWeight } from './units'
 
 export function PreviousPerformance({ performance, units }: { performance: Performance | null; units: Units }) {
-  if (!performance) return <p className="first-time"><Icon name="history" />Your first time logging this exercise. Start with a load that feels manageable.</p>
+  if (!performance) {
+    return (
+      <details className="previous-performance first-time-guide">
+        <summary><Icon name="history" /><span><strong>First time with this lift</strong><span>Find a starting weight you can control.</span></span><Icon name="chevron" /></summary>
+        <div className="previous-expanded">
+          <p>Start lighter than you think you need. The first goal is clean reps, not a hard set.</p>
+          <ol>
+            <li>Pick a light dumbbell, an empty bar, or a low machine pin.</li>
+            <li>Do the planned reps. You should feel you could still do about 3 more good reps.</li>
+            <li>If the last reps slow down a lot, your form changes, or anything hurts, stop and go lighter next set.</li>
+            <li>If every rep looks the same and still feels easy, add a small amount next time.</li>
+          </ol>
+          <p className="hint">Leave the weight blank until you know what you used. Bodyweight moves can stay blank.</p>
+        </div>
+      </details>
+    )
+  }
   const sameWeight = performance.sets.every((set) => set.weightKg === performance.sets[0].weightKg)
   return (
     <details className="previous-performance">
