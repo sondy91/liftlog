@@ -1,0 +1,45 @@
+# Liftlog
+
+Local-only workout tracker. Phone-first PWA (Pixel 8 Pro). No account, no cloud.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Chrome → Install app / Add to Home screen. Keep the app open during rest; the screen stays awake while a session is live.
+
+## What it does
+
+- Profile: height, weight, units
+- Exercise library with equipment markers; attach your own offline image/GIF demos
+- Plans with estimated duration
+- Live session: sets/reps/weight, setup notes, pain / went well / poorly, rest timer (start/pause/resume/stop/reset), next, progress, time remaining
+- Optional RIR (reps left), previous completed performance, and editable previous-load defaults
+- Personal machine/setup settings remembered for new workouts, with separate historical snapshots
+- Log ad-hoc or a past date
+- Export / import `liftlog-backup.json`
+
+## Backup
+
+Profile → Export backup. Import merge or replace-all (asks first).
+
+Exports use readable JSON schema version 2 and include all local tables and media. Version 1 backups remain importable; invalid files are rejected before changing data. Version 2 exports require the current app.
+
+## Development
+
+```bash
+npm test
+npm run build
+npm run lint
+```
+
+Tests require Node 22.18+ (or Node 24+) for native TypeScript support. They use an isolated in-memory IndexedDB and do not touch browser data.
+
+See [repository assessment and phased plan](docs/development-plan.md) for the feature audit, data model, compatibility notes, and next slice.
+
+The [visual direction](docs/design-direction.md) covers the current responsive design, locally bundled Manrope font, and equipment artwork. The bundled font license is in `public/fonts/Manrope-LICENSE.txt`.
+
+Interface and fitness icons use [Phosphor Icons](https://github.com/phosphor-icons/react), bundled with the app for offline use. The static icon license is in `public/Phosphor-LICENSE.txt`.

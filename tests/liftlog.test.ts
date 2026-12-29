@@ -1,0 +1,214 @@
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import Dexie from 'dexie'
+import { createServer } from 'vite'
+import type { BackupFile, Exercise, Session } from '../src/types.ts'
+
+const runner = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, ws: false, hmr: false },
+  optimizeDeps: { noDiscovery: true, include: [] },
+  appType: 'custom',
+})
+const { previousPerformance } = await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
+const { itemFromExercise } = await runner.ssrLoadModule('/src/workout.ts') as typeof import('../src/workout.ts')
+const { readBackup } = await runner.ssrLoadModule('/src/backupSchema.ts') as typeof import('../src/backupSchema.ts')
+
+const exercise: Exercise = {
+  id: 'row', name: 'Row', muscles: ['back'], equipment: 'cable',
+  setupNotes: 'Brace and pull.', visual: 'row', mediaKind: 'builtin',
+  defaultSets: 3, defaultReps: 8, defaultRestSec: 90, secPerSetEstimate: null, updatedAt: 1,
+}
+function workout(id: string, date = '2026-10-10', overrides: Partial<Session> = {}): Session {
+  return {
+    id, date, kind: 'ad_hoc', status: 'done', startedAt: 100, completedAt: 200, updatedAt: 200,
+    items: [{ exerciseId: 'row', setupNotes: 'Old session setup', restSec: 90,
+      sessionNotes: { pain: 'Left elbow', well: '', poorly: '' },
+      sets: [{ weightKg: 20, reps: 8, done: true }] }],
+    ...overrides,
+  }
+}
+function backup(overrides: Partial<BackupFile> = {}): BackupFile {
+  return { version: 1, exportedAt: 1, profile: null, weighIns: [], exercises: [exercise],
+    templates: [], sessions: [workout('old')], media: [], ...overrides }
+}
+
+// Create a real version 1 database before the application's version 2 opens it.
+const oldDB = new Dexie('liftlog')
+oldDB.version(1).stores({ profile: 'id', weighIns: 'id, date', exercises: 'id, name',
+  templates: 'id, name', sessions: 'id, date, status', media: 'id' })
+await oldDB.table('exercises').put(exercise)
+await oldDB.table('sessions').put(workout('legacy'))
+oldDB.close()
+const { db, ensureSeed } = await runner.ssrLoadModule('/src/db.ts') as typeof import('../src/db.ts')
+const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate } =
+  await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
+const { buildBackup, importBackup, parseBackupFile } =
+  await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
+
+after(async () => { await db.delete(); await runner.close() })
+
+test('version 1 database upgrade preserves instructions, results and pain notes', async () => {
+  await db.open()
+  assert.equal(db.verno, 2)
+  assert.deepEqual(await db.exercises.get('row'), { ...exercise, personalSetupNotes: '' })
+  const migrated = (await db.sessions.get('legacy'))!
+  assert.equal(migrated.items[0].setupNotes, 'Old session setup')
+  assert.equal(migrated.items[0].personalSetupNotes, '')
+  assert.equal(migrated.items[0].sessionNotes.pain, 'Left elbow')
+  assert.deepEqual(migrated.items[0].sets[0], { reps: 8, weightKg: 20, done: true, rir: null })
+})
+
+test('last performance uses workout date, ignoring future, active, skipped and uncompleted records', () => {
+  const reference = workout('current', '2026-10-15', { status: 'in_progress', startedAt: 500 })
+  const actual = workout('actual', '2026-10-12')
+  const editedOlder = workout('older', '2026-10-11', { updatedAt: 999999 })
+  const future = workout('future', '2026-10-16')
+  const active = workout('active', '2026-10-14', { status: 'in_progress' })
+  const skipped = workout('skipped', '2026-10-14')
+  skipped.items[0].skipped = true
+  const incomplete = workout('incomplete', '2026-10-13')
+  incomplete.items[0].sets[0].done = false
+  const input = [editedOlder, actual, future, reference, active, skipped, incomplete]
+  const order = input.map((session) => session.id)
+  assert.equal(previousPerformance(input, 'row', reference)?.sessionId, 'actual')
+  assert.deepEqual(input.map((session) => session.id), order)
+  assert.equal(previousPerformance(input, 'unknown', reference), null)
+})
+
+test('same-day history uses original workout time rather than a later edit', () => {
+  const reference = workout('current', '2026-10-15', { startedAt: 500 })
+  const morning = workout('morning', reference.date, { startedAt: 100, updatedAt: 99999 })
+  const midday = workout('midday', reference.date, { startedAt: 300 })
+  const later = workout('later', reference.date, { startedAt: 600 })
+  assert.equal(previousPerformance([morning, later, midday], 'row', reference)?.sessionId, 'midday')
+})
+
+test('only completed valid sets count; duplicate exercise entries and zero/unknown loads survive', () => {
+  const previous = workout('previous')
+  previous.items[0].sets = [
+    { reps: 8, weightKg: 0, rir: 2, done: true },
+    { reps: 0, weightKg: 20, done: true },
+    { reps: 8, weightKg: 25, done: false },
+  ]
+  previous.items.push({ ...previous.items[0], sets: [{ reps: 6, weightKg: null, done: true }] })
+  assert.deepEqual(previousPerformance([previous], 'row', workout('current', '2026-10-15'))?.sets,
+    [{ reps: 8, weightKg: 0, rir: 2, done: true }, { reps: 6, weightKg: null, done: true }])
+})
+
+test('new workout repeats prior loads but keeps prescribed reps and clears completion, RIR and pain', () => {
+  const previous = { sessionId: 'old', date: '2026-10-10', sets: [
+    { reps: 7, weightKg: 10, rir: 1, done: true }, { reps: 6, weightKg: 12, rir: 0, done: true },
+  ] }
+  const item = itemFromExercise({ ...exercise, personalSetupNotes: 'Seat 4' },
+    { sets: 3, targetReps: 10, setupNotes: 'Template cue' }, previous)
+  assert.deepEqual(item.sets, [10, 12, 12].map((weightKg) => ({ reps: 10, weightKg, rir: null, done: false })))
+  assert.equal(item.setupNotes, 'Template cue')
+  assert.equal(item.personalSetupNotes, 'Seat 4')
+  assert.deepEqual(item.sessionNotes, { pain: '', well: '', poorly: '' })
+  assert.equal(itemFromExercise(exercise).sets[0].weightKg, null)
+})
+
+test('overlapping numeric, RIR, notes and Done writes preserve every field', async () => {
+  const live = workout('fast', '2026-10-15', { status: 'in_progress' })
+  live.items[0].sets[0].done = false
+  await db.sessions.put(live)
+  await Promise.all([
+    updateSessionItem(live.id, 0, (item) => ({ ...item, sets: item.sets.map((set) => ({ ...set, weightKg: 25 })) })),
+    updateSessionItem(live.id, 0, (item) => ({ ...item, sets: item.sets.map((set) => ({ ...set, reps: 10 })) })),
+    updateSessionItem(live.id, 0, (item) => ({ ...item, sets: item.sets.map((set) => ({ ...set, rir: 2 })) })),
+    updatePersonalSetup(live.id, 0, 'Seat 4'),
+    updateSessionItem(live.id, 0, (item) => ({ ...item, sets: item.sets.map((set) => ({ ...set, done: true })) })),
+  ])
+  const saved = (await db.sessions.get(live.id))!
+  assert.deepEqual(saved.items[0].sets[0], { reps: 10, weightKg: 25, rir: 2, done: true })
+  assert.equal(saved.items[0].personalSetupNotes, 'Seat 4')
+  assert.equal((await db.exercises.get(exercise.id))?.personalSetupNotes, 'Seat 4')
+})
+
+test('editing historical setup and saving the workout preserves completion time and remembered setup', async () => {
+  await updatePersonalSetup('legacy', 0, 'Old seat 2')
+  await updateSession('legacy', (session) => ({ ...session, date: '2026-10-09' }))
+  assert.equal((await db.exercises.get('row'))?.personalSetupNotes, 'Seat 4')
+  const historical = (await db.sessions.get('legacy'))!
+  assert.equal(historical.items[0].personalSetupNotes, 'Old seat 2')
+  assert.equal(historical.completedAt, 200)
+})
+
+test('template and ad hoc starts both use prior completed loads and current setup', async () => {
+  const prior = workout('for-start', '2026-10-14')
+  prior.items[0].sets[0] = { weightKg: 30, reps: 7, rir: 1, done: true }
+  await db.sessions.put(prior)
+  const plannedId = await startFromTemplate({ id: 'a', name: 'A', updatedAt: 1,
+    items: [{ exerciseId: 'row', sets: 2, targetReps: 10, restSec: 60 }] })
+  const planned = (await db.sessions.get(plannedId))!
+  assert.equal(planned.items[0].sets[0].weightKg, 30)
+  assert.equal(planned.items[0].sets[0].reps, 10)
+  assert.equal(planned.items[0].sets[0].rir, null)
+  assert.equal(planned.items[0].personalSetupNotes, 'Seat 4')
+  const blank = workout('blank', planned.date, { status: 'in_progress', startedAt: planned.startedAt, items: [] })
+  await db.sessions.put(blank)
+  assert.equal(await addSessionExercise(blank.id, 'row'), 0)
+  assert.equal((await db.sessions.get(blank.id))?.items[0].sets[0].weightKg, 30)
+})
+
+test('version 1 backups gain empty new fields without altering existing notes', async () => {
+  const upgraded = await parseBackupFile(new File([JSON.stringify(backup())], 'old.json'))
+  assert.equal(upgraded.version, 2)
+  assert.equal(upgraded.exercises[0].setupNotes, exercise.setupNotes)
+  assert.equal(upgraded.exercises[0].personalSetupNotes, '')
+  assert.equal(upgraded.sessions[0].items[0].sets[0].rir, null)
+  assert.equal(upgraded.sessions[0].items[0].sessionNotes.pain, 'Left elbow')
+  assert.deepEqual(readBackup(upgraded), upgraded)
+})
+
+test('version 2 JSON round trip restores profile, weight history, templates, sessions, RIR, setup and media', async () => {
+  await db.profile.put({ id: 'solo', units: 'kg', heightCm: 180, weightKg: 75, notes: 'Runner', updatedAt: 50 })
+  await db.weighIns.put({ id: 'weigh', date: '2026-10-15', weightKg: 75 })
+  await db.templates.put({ id: 'a', name: 'A', updatedAt: 5, items: [{ exerciseId: 'row', sets: 3, targetReps: 8, restSec: 90 }] })
+  await db.media.put({ id: 'gif', mime: 'image/gif', data: new Blob(['local media'], { type: 'image/gif' }) })
+  await db.exercises.update('row', { mediaKind: 'blob', mediaId: 'gif' })
+  const original = await buildBackup()
+  assert.equal(original.version, 2)
+  const portable = JSON.parse(JSON.stringify(original)) as BackupFile
+  await importBackup(portable, 'replace')
+  const restored = await buildBackup()
+  assert.deepEqual({ ...restored, exportedAt: 0 }, { ...original, exportedAt: 0 })
+  assert.equal(await (await db.media.get('gif'))?.data.text(), 'local media')
+})
+
+test('malformed and unsupported backups cannot replace existing data', async () => {
+  const original = await buildBackup()
+  for (const invalid of [
+    { ...original, version: 99 }, { ...original, exercises: undefined },
+    { ...original, media: [{ id: 'bad', mime: 'image/gif', base64: '!!' }] },
+    { ...original, sessions: [{ ...original.sessions[0], items: [{ ...original.sessions[0].items[0], sets: [{ reps: 8, weightKg: 20, done: true, rir: 6 }] }] }] },
+  ]) {
+    await assert.rejects(importBackup(invalid as BackupFile, 'replace'))
+    const retained = await buildBackup()
+    assert.deepEqual({ ...retained, exportedAt: 0 }, { ...original, exportedAt: 0 })
+  }
+})
+
+test('version 1 replace and merge imports work and newer local workout notes win', async () => {
+  await importBackup(backup(), 'replace')
+  const old = (await db.sessions.get('old'))!
+  assert.equal(old.items[0].sets[0].rir, null)
+  await updatePersonalSetup('old', 0, 'Local historical setup')
+  await importBackup(backup(), 'merge')
+  assert.equal((await db.sessions.get('old'))?.items[0].personalSetupNotes, 'Local historical setup')
+})
+
+test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {
+  await db.exercises.clear()
+  await db.templates.clear()
+  await db.profile.clear()
+  await Promise.all([ensureSeed(), ensureSeed()])
+  assert.equal(await db.exercises.count(), 41)
+  assert.equal(await db.templates.count(), 3)
+  assert.equal(await db.profile.count(), 1)
+  await db.exercises.update('squat', { personalSetupNotes: 'Safety bars 8' })
+  await ensureSeed()
+  assert.equal((await db.exercises.get('squat'))?.personalSetupNotes, 'Safety bars 8')
+})
