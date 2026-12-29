@@ -64,6 +64,39 @@ export async function startEmpty(date = todayISO(), live = true): Promise<string
   })
 }
 
+export async function deleteSession(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, async () => {
+    const session = await db.sessions.get(id)
+    if (!session) throw new Error('This workout no longer exists.')
+    await db.sessions.delete(id)
+  })
+}
+
+export async function removeSessionItem(id: string, index: number): Promise<number> {
+  let nextIndex = 0
+  await updateSession(id, (session) => {
+    if (!session.items[index]) throw new Error('This exercise no longer exists in the workout.')
+    const items = session.items.filter((_, i) => i !== index)
+    nextIndex = items.length ? Math.min(index, items.length - 1) : 0
+    return { ...session, items, activeItemIndex: nextIndex }
+  })
+  return nextIndex
+}
+
+export async function moveSessionItem(id: string, index: number, direction: -1 | 1): Promise<number> {
+  let nextIndex = index
+  await updateSession(id, (session) => {
+    const target = index + direction
+    if (!session.items[index] || target < 0 || target >= session.items.length) return session
+    const items = session.items.slice()
+    const [row] = items.splice(index, 1)
+    items.splice(target, 0, row)
+    nextIndex = target
+    return { ...session, items, activeItemIndex: nextIndex }
+  })
+  return nextIndex
+}
+
 export async function discardBlankLog(id: string): Promise<boolean> {
   return db.transaction('rw', db.sessions, async () => {
     const session = await db.sessions.get(id)

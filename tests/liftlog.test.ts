@@ -49,6 +49,10 @@ const { sameDisplayedWeight, displayToKg } =
   await runner.ssrLoadModule('/src/units.ts') as typeof import('../src/units.ts')
 const { saveTemplate, moveItem } =
   await runner.ssrLoadModule('/src/templates.ts') as typeof import('../src/templates.ts')
+const { removeSessionItem, moveSessionItem, deleteSession } =
+  await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
+const { compareSessionsNewestFirst } =
+  await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -321,6 +325,31 @@ test('plans can be saved with rep ranges and optional target weight, then reorde
   assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].weightKg, 20)
   assert.equal((await db.sessions.get(sessionId))?.items[0].sets[0].reps, 10)
   await discardInProgress(sessionId)
+})
+
+test('session exercises can be reordered or removed and a workout can be deleted', async () => {
+  const live = workout('edit-session', '2026-10-16', { status: 'in_progress', activeItemIndex: 1, items: [
+    { exerciseId: 'row', setupNotes: 'A', restSec: 90, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 8, weightKg: 20, done: false }, { reps: 6, weightKg: 25, done: false }] },
+    { exerciseId: 'row', setupNotes: 'B', restSec: 60, sessionNotes: { pain: '', well: '', poorly: '' },
+      sets: [{ reps: 10, weightKg: 15, done: false }] },
+  ] })
+  await db.sessions.put(live)
+  assert.equal(await moveSessionItem(live.id, 1, -1), 0)
+  assert.equal((await db.sessions.get(live.id))?.items[0].setupNotes, 'B')
+  assert.equal(await removeSessionItem(live.id, 0), 0)
+  assert.equal((await db.sessions.get(live.id))?.items.length, 1)
+  assert.equal((await db.sessions.get(live.id))?.items[0].setupNotes, 'A')
+  await deleteSession(live.id)
+  assert.equal(await db.sessions.get(live.id), undefined)
+})
+
+test('same-day history sorts by start time rather than list insertion', () => {
+  const morning = workout('morning', '2026-10-16', { startedAt: 100 })
+  const evening = workout('evening', '2026-10-16', { startedAt: 500 })
+  const older = workout('older', '2026-10-15', { startedAt: 900 })
+  assert.deepEqual([morning, older, evening].sort(compareSessionsNewestFirst).map((session) => session.id),
+    ['evening', 'morning', 'older'])
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

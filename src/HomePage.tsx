@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { db } from './db'
 import { sessionProgress, templateDurationSec } from './duration'
 import { Icon } from './Icon'
+import { compareSessionsNewestFirst } from './performance'
 import { discardInProgress, startEmpty, startFromTemplate } from './session'
 import type { Exercise, Template } from './types'
 import { useLive } from './useLive'
@@ -12,7 +13,7 @@ export function HomePage() {
   const templatesQuery = useLive(() => db.templates.toArray(), [])
   const exercisesQuery = useLive(() => db.exercises.toArray(), [])
   const liveQuery = useLive(() => db.sessions.where('status').equals('in_progress').first(), [])
-  const lastQuery = useLive(() => db.sessions.where('status').equals('done').sortBy('date').then((sessions) => sessions.at(-1)), [])
+  const lastQuery = useLive(() => db.sessions.where('status').equals('done').toArray().then((sessions) => sessions.sort(compareSessionsNewestFirst)[0]), [])
   const templates = templatesQuery.value ?? []
   const exercises = exercisesQuery.value ?? []
   const live = liveQuery.value

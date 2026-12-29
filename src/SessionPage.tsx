@@ -8,7 +8,7 @@ import { Icon } from './Icon'
 import { previousPerformance } from './performance'
 import { PreviousPerformance } from './PreviousPerformance'
 import { Elapsed, RestTimer } from './RestTimer'
-import { addSessionExercise, clampItemIndex, discardBlankLog, discardInProgress, nextIndexAfterSkip, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
+import { addSessionExercise, clampItemIndex, deleteSession, discardBlankLog, discardInProgress, moveSessionItem, nextIndexAfterSkip, removeSessionItem, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
 import type { Exercise, SessionItem, SessionRestTimer } from './types'
 import { displayToKg } from './units'
@@ -80,6 +80,7 @@ function SessionEditor({ id }: { id: string }) {
 
   const items = session.items
   const blankHistorical = !live && items.length === 0
+  const restTimer = session.restTimer
   const current = items[idx]
   const exercise = current ? map.get(current.exerciseId) : undefined
   const nextEx = items[idx + 1] ? map.get(items[idx + 1].exerciseId) : undefined
@@ -144,6 +145,48 @@ function SessionEditor({ id }: { id: string }) {
     }))
   }
 
+  function moveSet(si: number, direction: -1 | 1) {
+    void persist(updateItem((item) => {
+      const target = si + direction
+      if (target < 0 || target >= item.sets.length) return item
+      const sets = item.sets.slice()
+      const [row] = sets.splice(si, 1)
+      sets.splice(target, 0, row)
+      return { ...item, sets }
+    }))
+  }
+
+  function removeSet(si: number) {
+    void persist(updateItem((item) => ({ ...item, sets: item.sets.filter((_, i) => i !== si) })))
+  }
+
+  async function moveExercise(direction: -1 | 1) {
+    try {
+      const next = await moveSessionItem(id, idx, direction)
+      setIdx(next)
+      setSaveError('')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not reorder this exercise.')
+    }
+  }
+
+  async function removeExercise() {
+    if (!window.confirm('Remove this exercise from the workout?')) return
+    try {
+      const next = await removeSessionItem(id, idx)
+      setIdx(next)
+      setSaveError('')
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not remove this exercise.')
+    }
+  }
+
+  async function deleteWorkout() {
+    if (!window.confirm('Delete this workout from history? This cannot be undone.')) return
+    const saved = await persist(deleteSession(id))
+    if (saved) nav('/history')
+  }
+
   function persistRest(timer: SessionRestTimer | null) {
     setRestInitial(timer)
     if (!live) return
@@ -153,7 +196,7 @@ function SessionEditor({ id }: { id: string }) {
   function goTo(index: number) {
     setIdx(index)
     setShowRest(false)
-    if (live) void persist(saveSessionContinuity(id, { activeItemIndex: index, restTimer: session.restTimer ? { ...session.restTimer, visible: false } : null }))
+    void persist(saveSessionContinuity(id, { activeItemIndex: index, restTimer: live && restTimer ? { ...restTimer, visible: false } : restTimer ?? null }))
   }
 
   async function leave() {
@@ -203,7 +246,7 @@ function SessionEditor({ id }: { id: string }) {
         <div className="session-title"><strong>{workoutName}</strong><span>{live ? 'Workout in progress' : session.date}</span></div>
         <div className="clocks">{live && session.startedAt ? <Elapsed startedAt={session.startedAt} /> : null}<span>{live ? `~${formatDuration(remaining)} left` : `Est. ${formatDuration(total)}`}</span></div>
       </header>
-      {live ? <button type="button" className="text-button discard-workout" onClick={() => void discard()}>Discard workout</button> : null}
+      {live ? <button type="button" className="text-button discard-workout" onClick={() => void discard()}>Discard workout</button> : <button type="button" className="text-button discard-workout" onClick={() => void deleteWorkout()}>Delete workout</button>}
       {saveError ? <p role="alert" className="save-error">{saveError}</p> : null}
       <div className="workout-progress" aria-label="Workout progress">
         <div><span>{prog.setsDone} of {prog.setsTotal} sets saved</span><span>{prog.movesDone} of {prog.movesTotal} exercises complete</span></div>
@@ -224,6 +267,11 @@ function SessionEditor({ id }: { id: string }) {
           <header className="exercise-heading">
             <p>Exercise {idx + 1} of {items.length}</p><h1>{exercise?.name ?? 'Unknown exercise'}</h1>
             <div className="exercise-tags"><span>{exercise?.equipment}</span>{exercise?.muscles.map((muscle) => <span key={muscle}>{muscle}</span>)}</div>
+            <div className="row-btns exercise-edit">
+              <button type="button" className="ghost" disabled={idx === 0} onClick={() => void moveExercise(-1)}>Move up</button>
+              <button type="button" className="ghost" disabled={idx === items.length - 1} onClick={() => void moveExercise(1)}>Move down</button>
+              <button type="button" className="ghost discard-workout" onClick={() => void removeExercise()}>Remove exercise</button>
+            </div>
           </header>
           <div className="session-layout">
             <div className="session-main">
@@ -234,8 +282,15 @@ function SessionEditor({ id }: { id: string }) {
                 <div className="set-editor-heading"><h2 id="sets-heading">Your sets</h2><span>{current.sets.filter((set) => set.done).length} / {current.sets.length} complete</span></div>
                 <div className="set-columns" aria-hidden="true"><span>Set</span><span>Weight <small>{units}</small></span><span>Reps</span><span>RIR</span><span>Log</span></div>
                 <ol className="sets">{current.sets.map((set, si) => (
-                  <SetEntry key={`${idx}-${si}-${units}`} set={set} index={si} units={units} current={si === current.sets.findIndex((entry) => !entry.done)}
-                    onField={(field, raw) => setField(si, field, raw)} onDone={() => void markSet(si, !set.done)} />
+                  <li key={`${idx}-${si}-${units}`} className="set-block">
+                    <SetEntry set={set} index={si} units={units} current={si === current.sets.findIndex((entry) => !entry.done)}
+                      onField={(field, raw) => setField(si, field, raw)} onDone={() => void markSet(si, !set.done)} />
+                    <div className="set-edit">
+                      <button type="button" className="ghost" disabled={si === 0} onClick={() => moveSet(si, -1)}>Up</button>
+                      <button type="button" className="ghost" disabled={si === current.sets.length - 1} onClick={() => moveSet(si, 1)}>Down</button>
+                      <button type="button" className="ghost" onClick={() => removeSet(si)}>Remove set</button>
+                    </div>
+                  </li>
                 ))}</ol>
                 <button type="button" className="add-set" onClick={addSet}><Icon name="plus" />Add set</button>
               </section>

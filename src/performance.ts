@@ -6,8 +6,12 @@ export type PreviousPerformance = {
   sets: SessionSet[]
 }
 
-function sessionTime(session: Session): number {
+export function sessionTime(session: Session): number {
   return session.startedAt ?? session.completedAt ?? session.updatedAt
+}
+
+export function compareSessionsNewestFirst(a: Session, b: Session): number {
+  return b.date.localeCompare(a.date) || sessionTime(b) - sessionTime(a)
 }
 
 export function previousPerformance(

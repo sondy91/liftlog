@@ -182,6 +182,12 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .set-columns .icon { width: 17px; height: 17px; margin: auto; }
 .sets { list-style: none; padding: 0; margin: 0; }
 .sets .set { border-radius: 12px; padding: 10px 9px; margin-bottom: 5px; border: 1px solid transparent; }
+.set-block { margin-bottom: 8px; }
+.set-edit { display: flex; gap: 6px; padding: 0 4px 6px; }
+.set-edit button { min-height: 36px; padding: 6px 10px; font-size: .7rem; }
+.exercise-edit { margin-top: 12px; }
+.history li { display: flex; flex-direction: column; align-items: stretch; }
+.history .discard-workout { align-self: flex-end; margin: 0 0 12px; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }
