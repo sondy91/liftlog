@@ -54,7 +54,8 @@ export function readBackup(value: unknown): BackupFile {
       text(e.setupNotes) && optionalText(e.personalSetupNotes) && text(e.visual) &&
       (e.mediaKind === 'builtin' || e.mediaKind === 'blob') && optionalText(e.mediaId) &&
       integer(e.defaultSets) && Number(e.defaultSets) > 0 && integer(e.defaultReps) &&
-      nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt)) &&
+      nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt) &&
+      (e.userCreated === undefined || typeof e.userCreated === 'boolean')) &&
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&

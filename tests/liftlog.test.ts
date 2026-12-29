@@ -53,6 +53,8 @@ const { removeSessionItem, moveSessionItem, deleteSession } =
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
 const { compareSessionsNewestFirst } =
   await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
+const { createCustomExercise } =
+  await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -350,6 +352,21 @@ test('same-day history sorts by start time rather than list insertion', () => {
   const older = workout('older', '2026-10-15', { startedAt: 900 })
   assert.deepEqual([morning, older, evening].sort(compareSessionsNewestFirst).map((session) => session.id),
     ['evening', 'morning', 'older'])
+})
+
+test('custom exercises save as user-created library records', async () => {
+  const id = await createCustomExercise({
+    name: 'Farmer carry', muscles: 'grip, core', equipment: 'dumbbell',
+    setupNotes: 'Stand tall and walk.', defaultSets: 3, defaultReps: 40, defaultRestSec: 60,
+  })
+  const saved = (await db.exercises.get(id))!
+  assert.equal(saved.userCreated, true)
+  assert.equal(saved.name, 'Farmer carry')
+  assert.deepEqual(saved.muscles, ['grip', 'core'])
+  await assert.rejects(createCustomExercise({
+    name: ' ', muscles: 'core', equipment: 'bodyweight', setupNotes: '',
+    defaultSets: 3, defaultReps: 8, defaultRestSec: 30,
+  }), /name/)
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

@@ -98,6 +98,7 @@ h3 { letter-spacing: -.04em; }
 .plan-start { width: 100%; justify-content: space-between; background: #fff; color: inherit; border-radius: 12px; font-size: .83rem; margin-top: auto; }
 .plan-edit { width: 100%; }
 .new-plan { margin-bottom: 16px; }
+.custom-exercise { margin-bottom: 20px; }
 .template-items { list-style: none; padding: 0; display: grid; gap: 16px; }
 .template-item-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
 .template-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
