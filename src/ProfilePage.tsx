@@ -49,7 +49,8 @@ export function ProfilePage() {
 
   async function save(partial: Partial<Profile>) {
     try {
-      await db.profile.put({ ...profile!, ...partial, updatedAt: Date.now() })
+      const updatedAt = Date.now()
+      await db.profile.put({ ...profile!, ...partial, updatedAt })
       setSaveError('')
     } catch {
       setSaveError('Could not save your profile. Please try again.')
