@@ -66,13 +66,32 @@ export async function buildBackup(): Promise<FoodBackup> {
     entries: await db.entries.toArray(), days: await db.days.toArray(), settings: await db.settings.toArray(),
   }))
 }
-export async function importBackup(input: unknown) {
+export async function importBackup(input: unknown, mode: 'merge' | 'replace' = 'replace') {
   const backup = readBackup(input)
-  // Validate everything before opening the single atomic replacement transaction.
+  // Validate everything before opening the single atomic restore transaction.
   await db.transaction('rw', [db.foods, db.entries, db.days, db.settings], async () => {
-    await db.foods.clear(); await db.entries.clear(); await db.days.clear(); await db.settings.clear()
-    await db.foods.bulkPut(backup.foods); await db.entries.bulkPut(backup.entries)
-    await db.days.bulkPut(backup.days); await db.settings.bulkPut(backup.settings)
+    if (mode === 'replace') {
+      await db.foods.clear(); await db.entries.clear(); await db.days.clear(); await db.settings.clear()
+      await db.foods.bulkPut(backup.foods); await db.entries.bulkPut(backup.entries)
+      await db.days.bulkPut(backup.days); await db.settings.bulkPut(backup.settings)
+      return
+    }
+    for (const food of backup.foods) {
+      const current = await db.foods.get(food.id)
+      if (!current || food.updatedAt >= current.updatedAt) await db.foods.put(food)
+    }
+    for (const entry of backup.entries) {
+      const current = await db.entries.get(entry.id)
+      if (!current || entry.updatedAt >= current.updatedAt) await db.entries.put(entry)
+    }
+    for (const day of backup.days) {
+      const current = await db.days.get(day.date)
+      if (!current || day.updatedAt >= current.updatedAt) await db.days.put(day)
+    }
+    for (const settings of backup.settings) {
+      const current = await db.settings.get(settings.id)
+      if (!current || settings.updatedAt >= current.updatedAt) await db.settings.put(settings)
+    }
   })
 }
 export function downloadFile(name: string, content: string, type = 'application/json') {

@@ -77,16 +77,16 @@ export function snapshotFood(food: Food): FoodSnapshot {
   const { ingredients: _ingredients, lastPortion: _lastPortion, ...snapshot } = food
   return structuredClone(snapshot)
 }
-export function recipeFood(name: string, ingredients: { food: Food; portion: Portion }[], yieldAmount: number, yieldUnit: 'serving' | 'g'): Food {
+export function recipeFood(name: string, ingredients: { food: Food; portion: Portion }[], yieldAmount: number, yieldUnit: 'serving' | 'g', existing?: Pick<Food, 'id' | 'favorite'>): Food {
   if (!name.trim() || !ingredients.length || !Number.isFinite(yieldAmount) || yieldAmount <= 0) throw new Error('Add a name, ingredients, and a positive recipe yield.')
   const totals = totalsFor(ingredients.map(({ food, portion }) => ({ nutrients: scaleNutrients(food, portion) })))
   // A recipe's nutrient stays unknown if any ingredient does not report it.
   const nutrients = Object.fromEntries(NUTRIENTS.filter(({ key }) => totals[key].known === ingredients.length)
     .map(({ key }) => [key, totals[key].value / yieldAmount * (yieldUnit === 'g' ? 100 : 1)])) as Nutrients
-  return { id: uid(), name: name.trim(), brand: '', basis: yieldUnit === 'g' ? 100 : 1, unit: yieldUnit,
+  return { id: existing?.id ?? uid(), name: name.trim(), brand: '', basis: yieldUnit === 'g' ? 100 : 1, unit: yieldUnit,
     servingLabel: yieldUnit === 'g' ? '100 g cooked' : 'serving', nutrients, source: 'recipe',
     sourceNote: `Recipe yield: ${yieldAmount} ${yieldUnit === 'g' ? 'g cooked' : 'servings'}. Some nutrients may be unavailable for an ingredient.`,
-    ingredients: ingredients.map(({ food, portion }) => ({ food: snapshotFood(food), portion: { ...portion } })), favorite: false, updatedAt: Date.now() }
+    ingredients: ingredients.map(({ food, portion }) => ({ food: snapshotFood(food), portion: { ...portion } })), favorite: existing?.favorite ?? false, updatedAt: Date.now() }
 }
 export function portionLabel(food: Food, portion: Portion): string {
   return `${fmt(portion.quantity, 3)} ${portion.unit === 'serving' ? (food.servingLabel || 'serving') : portion.unit}`
