@@ -94,3 +94,21 @@ These slices keep Dexie as the only store. New session and template fields are o
 7. **Exercise history.** Each exercise page lists completed past sets. History includes a pain-notes overview.
 
 Still out of scope: progression suggestions, volume dashboards, Foodlog Pixel camera testing, and unrelated polish. Device installation and offline lifecycle remain later work.
+
+## Delivered remaining slices
+
+These slices keep Dexie as the only store. New fields are optional and additive. Backup validation accepts the new optional fields. Database version remains 2.
+
+8. **Input and layout reliability.** Invalid or incomplete set keystrokes no longer wipe saved weight, reps, or RIR. Phones at 412px and narrower use a two-row set grid.
+9. **Timed holds.** Plank and custom holds log seconds. Older plank sets stored as reps still display as holds.
+10. **Profile.** Weight history, optional experience, goal, available equipment, and body measurements.
+11. **Exercise metadata.** Seeded exercises gain movement pattern, primary/secondary muscles, form cues, and suggested ranges without overwriting user-edited cues or notes.
+12. **Set-level notes and pain.** Optional per-set notes and pain; set pain appears in the history overview.
+13. **Data safety.** Persistent-storage request and a last-export reminder.
+14. **Progress.** Workout duration, volume, personal records, and a short per-exercise trend.
+15. **Duration estimates.** Setup, transitions, and a learned pace factor from finished workouts.
+16. **Progression suggestions.** Conservative suggestions from rep ranges and recorded RIR. The user must accept them. Templates and loads never change automatically.
+17. **Cleanup.** Unused `src/App.css` and `public/icons.svg` removed. TypeScript strict mode enabled.
+18. **Foodlog polish.** Apple touch icon, Prototype label removed, in-place recipe edits, confirmed custom-food delete, remembered diary date, merge restore, and a relative README path.
+
+Still out of scope: cloud, auth, YouTube, native wrapper, OCR, CookUnity ordering, full USDA catalog, exercise-specific instructional media, and physical Pixel camera testing.
