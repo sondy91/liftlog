@@ -1,3 +1,4 @@
+import { completedEffort } from './holds'
 import type { Session, SessionSet } from './types'
 
 export type PreviousPerformance = {
@@ -48,13 +49,18 @@ export function painNotes(sessions: Session[]): PainNote[] {
     .filter((session) => session.status === 'done')
     .sort(compareSessionsNewestFirst)
     .flatMap((session) => session.items
-      .filter((item) => item.sessionNotes.pain.trim())
-      .map((item) => ({
-        sessionId: session.id,
-        date: session.date,
-        exerciseId: item.exerciseId,
-        pain: item.sessionNotes.pain.trim(),
-      })))
+      .flatMap((item) => {
+        const notes = [
+          item.sessionNotes.pain.trim(),
+          ...item.sets.map((set) => set.pain?.trim() ?? ''),
+        ].filter(Boolean)
+        return notes.map((pain) => ({
+          sessionId: session.id,
+          date: session.date,
+          exerciseId: item.exerciseId,
+          pain,
+        }))
+      }))
 }
 
 export function previousPerformance(
@@ -72,7 +78,7 @@ export function previousPerformance(
     const sets = session.items
       .filter((item) => item.exerciseId === exerciseId && !item.skipped)
       .flatMap((item) => item.sets)
-      .filter((set) => set.done && Number.isInteger(set.reps) && set.reps! > 0 &&
+      .filter((set) => set.done && (completedEffort(set, false) || completedEffort(set, true)) &&
         (set.weightKg == null || (Number.isFinite(set.weightKg) && set.weightKg >= 0)))
     if (sets.length) return { sessionId: session.id, date: session.date, sets }
   }

@@ -25,7 +25,9 @@ function sessionItem(value: unknown): boolean {
     nonnegative(value.restSec) && (value.skipped === undefined || typeof value.skipped === 'boolean') &&
     Array.isArray(value.sets) && value.sets.every((set) => row(set) &&
       (set.reps === null || integer(set.reps)) && nullable(set.weightKg) &&
-      typeof set.done === 'boolean' && rir(set.rir))
+      (set.seconds === undefined || set.seconds === null || integer(set.seconds)) &&
+      typeof set.done === 'boolean' && rir(set.rir) &&
+      optionalText(set.notes) && optionalText(set.pain))
 }
 
 function validTable(value: unknown, valid: (record: Row) => boolean): boolean {
@@ -45,9 +47,22 @@ export function readBackup(value: unknown): BackupFile {
     throw new Error('Not a supported Liftlog backup (expected version 1 or 2).')
   }
   const profile = value.profile
+  const experience = (value: unknown) => value === undefined || value === null ||
+    value === 'beginner' || value === 'returning' || value === 'intermediate' || value === 'advanced'
+  const goal = (value: unknown) => value === undefined || value === null ||
+    value === 'strength' || value === 'muscle' || value === 'general' || value === 'fat_loss'
+  const measurements = (value: unknown) => value === undefined || (row(value) &&
+    ['waistCm', 'chestCm', 'hipsCm', 'armCm', 'thighCm'].every((key) =>
+      value[key] === undefined || nullable(value[key])))
   const validProfile = profile === null || (row(profile) && profile.id === 'solo' &&
     (profile.units === 'lb' || profile.units === 'kg') && nullable(profile.heightCm) &&
-    nullable(profile.weightKg) && text(profile.notes) && number(profile.updatedAt))
+    nullable(profile.weightKg) && text(profile.notes) && number(profile.updatedAt) &&
+    experience(profile.experience) && goal(profile.goal) &&
+    (profile.equipment === undefined || strings(profile.equipment)) &&
+    measurements(profile.measurements) &&
+    (profile.lastExportedAt === undefined || profile.lastExportedAt === null || number(profile.lastExportedAt)) &&
+    (profile.storagePersisted === undefined || typeof profile.storagePersisted === 'boolean') &&
+    (profile.paceFactor === undefined || profile.paceFactor === null || (number(profile.paceFactor) && Number(profile.paceFactor) > 0)))
   const valid = number(value.exportedAt) && validProfile &&
     validTable(value.weighIns, (w) => date(w.date) && nonnegative(w.weightKg)) &&
     validTable(value.exercises, (e) => text(e.name) && strings(e.muscles) && text(e.equipment) &&
@@ -55,7 +70,14 @@ export function readBackup(value: unknown): BackupFile {
       (e.mediaKind === 'builtin' || e.mediaKind === 'blob') && optionalText(e.mediaId) &&
       integer(e.defaultSets) && Number(e.defaultSets) > 0 && integer(e.defaultReps) &&
       nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt) &&
-      (e.userCreated === undefined || typeof e.userCreated === 'boolean')) &&
+      (e.userCreated === undefined || typeof e.userCreated === 'boolean') &&
+      (e.logMode === undefined || e.logMode === 'reps' || e.logMode === 'time') &&
+      optionalText(e.movementPattern) &&
+      (e.primaryMuscles === undefined || strings(e.primaryMuscles)) &&
+      (e.secondaryMuscles === undefined || strings(e.secondaryMuscles)) &&
+      (e.formCues === undefined || strings(e.formCues)) &&
+      (e.suggestedRepsMin === undefined || integer(e.suggestedRepsMin)) &&
+      (e.suggestedRepsMax === undefined || integer(e.suggestedRepsMax))) &&
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&

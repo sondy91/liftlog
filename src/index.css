@@ -185,6 +185,7 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .set-columns .icon { width: 17px; height: 17px; margin: auto; }
 .sets { list-style: none; padding: 0; margin: 0; }
 .sets .set { border-radius: 12px; padding: 10px 9px; margin-bottom: 5px; border: 1px solid transparent; }
+.set-note, .set-pain { grid-column: 1 / -1; height: 40px; font-size: .8rem; font-weight: 550; text-align: left; padding-inline: 10px; }
 .set-block { margin-bottom: 8px; }
 .set-edit { display: flex; gap: 6px; padding: 0 4px 6px; }
 .set-edit button { min-height: 36px; padding: 6px 10px; font-size: .7rem; }
@@ -193,6 +194,10 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .history .discard-workout { align-self: flex-end; margin: 0 0 12px; }
 .pain-overview { margin: 8px 0 28px; }
 .exercise-history { grid-column: 1 / -1; }
+.form-cues { margin: 0 0 16px; padding-left: 1.2rem; color: var(--muted); font-size: .82rem; line-height: 1.55; }
+.trend-list { margin: 8px 0 0; padding-left: 1.2rem; color: var(--muted); font-size: .78rem; line-height: 1.6; }
+.progression-card { background: #f7f4ff; border: 1px solid #e4dffa; border-radius: 16px; padding: 14px; margin-bottom: 16px; }
+.progression-card p { margin: 8px 0; font-size: .8rem; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }
@@ -350,6 +355,14 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .backup-panel .row-btns button { flex: 1; font-size: .75rem; }
 .backup-file { margin-top: 20px; }
 .backup-status { padding: 12px; background: #edf6f2; color: #327a60; border-radius: 10px; font-size: .8rem; }
+.backup-reminder { padding: 12px; background: #fff6e8; color: #8a5a12; border-radius: 10px; font-size: .8rem; margin-bottom: 16px; }
+.backup-panel .wide { width: 100%; margin-bottom: 10px; }
+.equipment-picks { border: 0; padding: 0; margin: 0 0 16px; }
+.equipment-picks legend { font-size: .75rem; font-weight: 700; margin-bottom: 8px; }
+.check-row { display: flex; align-items: center; gap: 8px; min-height: 40px; text-transform: capitalize; }
+.measurement-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.weight-history .history { padding: 0; }
+.weight-history .history li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 
 @media (max-width: 1000px) {
   .site-header { padding-inline: 28px; gap: 16px; }
@@ -474,17 +487,39 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
   .profile-layout .profile-body { grid-row: auto; }
 }
 
+@media (max-width: 430px) {
+  .session-page { padding-inline: 16px; }
+  .set-columns { display: none; }
+  .sets .set {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "n n done"
+      "weight reps rir";
+    gap: 8px;
+    padding: 12px 10px;
+    text-align: left;
+  }
+  .set-n { grid-area: n; text-align: left; }
+  .set-n::before { content: "Set "; }
+  .set-weight { grid-area: weight; }
+  .set-reps { grid-area: reps; }
+  .set select { grid-area: rir; }
+  .set-note, .set-pain { grid-column: 1 / -1; }
+  .set-done { grid-area: done; justify-self: end; width: 48px; }
+  .set input, .set select { font-size: 1.05rem; min-height: 48px; }
+  .set-edit { flex-wrap: wrap; }
+  .set-editor { padding-inline: 8px; }
+}
+
 @media (max-width: 360px) {
   .page { padding-inline: 18px; }
   .site-header { padding-inline: 18px; }
-  .session-page { padding-inline: 14px; }
-  .set-columns, .sets .set { gap: 5px; grid-template-columns: 19px minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .8fr) 44px; }
-  .set-done { width: 44px; }
-  .set-editor { padding-inline: 7px; }
-  .set input, .set select { font-size: .95rem; }
-  .set-columns small { display: block; }
+  .session-page { padding-inline: 12px; }
+  .set-editor { padding-inline: 6px; }
+  .sets .set { padding: 10px 8px; gap: 6px; }
+  .set input, .set select { font-size: 1rem; }
   .plan-card { padding: 20px; }
-  .session-footer { padding-inline: 14px; }
+  .session-footer { padding-inline: 12px; }
   .session-actions .skip-exercise { font-size: .66rem; padding: 10px; }
 }
 

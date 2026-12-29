@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from './db'
-import { formatDuration, sessionDurationSec, sessionProgress } from './duration'
+import { formatDuration, nextPaceFactor, sessionDurationSec, sessionProgress } from './duration'
+import { completedEffort, isTimedHold } from './holds'
 import { ExercisePicker } from './ExercisePicker'
 import { ExerciseVisual } from './ExerciseVisual'
 import { Icon } from './Icon'
 import { previousPerformance } from './performance'
 import { PreviousPerformance } from './PreviousPerformance'
+import { ProgressionSuggestion } from './ProgressionSuggestion'
+import { suggestProgression } from './progression'
 import { Elapsed, RestTimer } from './RestTimer'
 import { addSessionExercise, clampItemIndex, deleteSession, discardBlankLog, discardInProgress, moveSessionItem, nextIndexAfterSkip, removeSessionItem, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
+import { persistableSetValue, type SetField } from './setInput'
 import type { Exercise, SessionItem, SessionRestTimer } from './types'
 import { displayToKg } from './units'
 import { useLive } from './useLive'
@@ -41,6 +45,7 @@ function SessionEditor({ id }: { id: string }) {
   const [showRest, setShowRest] = useState(false)
   const [restInitial, setRestInitial] = useState<SessionRestTimer | null>(null)
   const [saveError, setSaveError] = useState('')
+  const [dismissedSuggestionIdx, setDismissedSuggestionIdx] = useState<number | null>(null)
   const restored = useRef(false)
   const live = session?.status === 'in_progress'
 
@@ -74,6 +79,7 @@ function SessionEditor({ id }: { id: string }) {
     setRestInitial(session.restTimer ?? null)
   }, [session])
 
+
   if (queryError) return <main className="page"><p className="save-error" role="alert">{queryError}</p></main>
   if (session === undefined) return <main className="page">Loading…</main>
   if (!session) return <main className="page">Session gone.</main>
@@ -84,10 +90,18 @@ function SessionEditor({ id }: { id: string }) {
   const current = items[idx]
   const exercise = current ? map.get(current.exerciseId) : undefined
   const nextEx = items[idx + 1] ? map.get(items[idx + 1].exerciseId) : undefined
-  const remaining = sessionDurationSec(session, map, true)
-  const total = sessionDurationSec(session, map, false)
+  const remaining = sessionDurationSec(session, map, true, profile?.paceFactor)
+  const total = sessionDurationSec(session, map, false, profile?.paceFactor)
   const prog = sessionProgress(session)
   const previous = current ? previousPerformance(history ?? [], current.exerciseId, session) : null
+  const templateItem = templates?.find((template) => template.id === session.templateId)?.items.find((item) => item.exerciseId === current?.exerciseId)
+  const suggestion = previous && exercise && dismissedSuggestionIdx !== idx ? suggestProgression({
+    sets: previous.sets,
+    exercise,
+    units,
+    targetRepsMin: templateItem?.targetRepsMin,
+    targetRepsMax: templateItem?.targetRepsMax,
+  }) : null
   const workoutName = templates?.find((template) => template.id === session.templateId)?.name ?? 'Ad hoc workout'
 
   async function persist(task: Promise<unknown>): Promise<boolean> {
@@ -108,8 +122,10 @@ function SessionEditor({ id }: { id: string }) {
   async function markSet(si: number, done: boolean) {
     const saved = await persist(updateItem((item) => {
       const set = item.sets[si]
-      if (done && (!Number.isInteger(set.reps) || set.reps! <= 0)) {
-        throw new Error('Enter a whole number of reps greater than zero before completing this set.')
+      if (done && !completedEffort(set, isTimedHold(exercise))) {
+        throw new Error(isTimedHold(exercise)
+          ? 'Enter a whole number of seconds greater than zero before completing this set.'
+          : 'Enter a whole number of reps greater than zero before completing this set.')
       }
       return { ...item, skipped: false, sets: item.sets.map((set, i) => i === si ? { ...set, done } : set) }
     }))
@@ -122,11 +138,16 @@ function SessionEditor({ id }: { id: string }) {
     }
   }
 
-  function setField(si: number, field: 'reps' | 'weight' | 'rir', raw: string) {
-    const value = raw === '' ? null : Number(raw)
-    const valid = value != null && Number.isFinite(value) && value >= 0 &&
-      (field === 'weight' || Number.isInteger(value)) && (field !== 'rir' || value <= 5)
-    const parsed = valid ? value : null
+  function setField(si: number, field: SetField, raw: string) {
+    if (field === 'notes' || field === 'pain') {
+      void persist(updateItem((item) => ({
+        ...item,
+        sets: item.sets.map((set, i) => i === si ? { ...set, [field]: raw } : set),
+      })))
+      return
+    }
+    const parsed = persistableSetValue(field, raw)
+    if (parsed === undefined) return
     void persist(updateItem((item) => ({
       ...item,
       sets: item.sets.map((set, i) => {
@@ -141,7 +162,7 @@ function SessionEditor({ id }: { id: string }) {
     void persist(updateItem((item) => {
       const last = item.sets.at(-1)
       return { ...item, skipped: false, sets: [...item.sets,
-        { reps: last?.reps ?? 8, weightKg: last?.weightKg ?? null, rir: null, done: false }] }
+        { reps: last?.reps ?? (isTimedHold(exercise) ? null : 8), ...(isTimedHold(exercise) ? { seconds: last?.seconds ?? 30 } : {}), weightKg: last?.weightKg ?? null, rir: null, done: false }] }
     }))
   }
 
@@ -216,6 +237,16 @@ function SessionEditor({ id }: { id: string }) {
       status: 'done',
       completedAt: latest.status === 'done' ? latest.completedAt : Date.now(),
     })))
+    if (saved && live && session.startedAt && profile) {
+      const latest = await db.sessions.get(id)
+      const actualSec = latest?.completedAt && latest.startedAt ? (latest.completedAt - latest.startedAt) / 1000 : 0
+      const estimatedSec = sessionDurationSec(latest ?? session, map, false)
+      await persist(db.profile.put({
+        ...profile,
+        paceFactor: nextPaceFactor(profile.paceFactor, estimatedSec, actualSec),
+        updatedAt: Date.now(),
+      }))
+    }
     if (saved) nav('/history')
   }
 
@@ -275,15 +306,27 @@ function SessionEditor({ id }: { id: string }) {
           </header>
           <div className="session-layout">
             <div className="session-main">
-              {history ? <PreviousPerformance performance={previous} units={units} /> : <p className="hint">Loading previous performance…</p>}
+              {history ? <PreviousPerformance performance={previous} units={units} timed={isTimedHold(exercise)} /> : <p className="hint">Loading previous performance…</p>}
+              {suggestion ? <ProgressionSuggestion suggestion={suggestion} units={units} timed={isTimedHold(exercise)} onDismiss={() => setDismissedSuggestionIdx(idx)} onAccept={() => {
+                void persist(updateItem((item) => ({
+                  ...item,
+                  sets: item.sets.map((set) => set.done ? set : {
+                    ...set,
+                    weightKg: suggestion.weightKg ?? set.weightKg,
+                    reps: suggestion.reps ?? set.reps,
+                    seconds: suggestion.seconds ?? set.seconds,
+                  }),
+                })))
+                setDismissedSuggestionIdx(idx)
+              }} /> : null}
               {live && showRest ? <RestTimer key={`${current.restSec}-${restToken}`} durationSec={current.restSec} initial={restInitial} onChange={(timer) => persistRest({ ...timer, visible: true })} onSkip={() => { setShowRest(false); persistRest(restInitial ? { ...restInitial, phase: 'stopped', remainingMs: 0, deadline: null, visible: false } : null) }} /> : null}
               {current.skipped ? <p className="hint">Exercise skipped. Complete a set to include it again.</p> : null}
               <section className="set-editor" aria-labelledby="sets-heading">
                 <div className="set-editor-heading"><h2 id="sets-heading">Your sets</h2><span>{current.sets.filter((set) => set.done).length} / {current.sets.length} complete</span></div>
-                <div className="set-columns" aria-hidden="true"><span>Set</span><span>Weight <small>{units}</small></span><span>Reps</span><span>RIR</span><span>Log</span></div>
+                <div className="set-columns" aria-hidden="true"><span>Set</span><span>Weight <small>{units}</small></span><span>{isTimedHold(exercise) ? 'Sec' : 'Reps'}</span><span>RIR</span><span>Log</span></div>
                 <ol className="sets">{current.sets.map((set, si) => (
                   <li key={`${idx}-${si}-${units}`} className="set-block">
-                    <SetEntry set={set} index={si} units={units} current={si === current.sets.findIndex((entry) => !entry.done)}
+                    <SetEntry set={set} index={si} units={units} timed={isTimedHold(exercise)} current={si === current.sets.findIndex((entry) => !entry.done)}
                       onField={(field, raw) => setField(si, field, raw)} onDone={() => void markSet(si, !set.done)} />
                     <div className="set-edit">
                       <button type="button" className="ghost" disabled={si === 0} onClick={() => moveSet(si, -1)}>Up</button>

@@ -18,12 +18,30 @@ export type VisualKind =
   | 'cable'
   | 'fly'
 
+export type Experience = 'beginner' | 'returning' | 'intermediate' | 'advanced'
+export type Goal = 'strength' | 'muscle' | 'general' | 'fat_loss'
+
+export type BodyMeasurements = {
+  waistCm?: number | null
+  chestCm?: number | null
+  hipsCm?: number | null
+  armCm?: number | null
+  thighCm?: number | null
+}
+
 export type Profile = {
   id: 'solo'
   units: Units
   heightCm: number | null
   weightKg: number | null
   notes: string
+  experience?: Experience | null
+  goal?: Goal | null
+  equipment?: string[]
+  measurements?: BodyMeasurements
+  lastExportedAt?: number | null
+  storagePersisted?: boolean
+  paceFactor?: number | null
   updatedAt: number
 }
 
@@ -32,6 +50,8 @@ export type WeighIn = {
   date: string
   weightKg: number
 }
+
+export type LogMode = 'reps' | 'time'
 
 export type Exercise = {
   id: string
@@ -47,6 +67,13 @@ export type Exercise = {
   defaultReps: number
   defaultRestSec: number
   secPerSetEstimate: number | null
+  logMode?: LogMode
+  movementPattern?: string
+  primaryMuscles?: string[]
+  secondaryMuscles?: string[]
+  formCues?: string[]
+  suggestedRepsMin?: number
+  suggestedRepsMax?: number
   userCreated?: boolean
   updatedAt: number
 }
@@ -74,6 +101,9 @@ export type SessionSet = {
   weightKg: number | null
   done: boolean
   rir?: number | null
+  seconds?: number | null
+  notes?: string
+  pain?: string
 }
 
 export type SessionNotes = {

@@ -55,6 +55,18 @@ const { compareSessionsNewestFirst, exerciseHistory, painNotes } =
   await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
 const { createCustomExercise } =
   await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
+const { isTimedHold, setEffort } =
+  await runner.ssrLoadModule('/src/holds.ts') as typeof import('../src/holds.ts')
+const { missingSeedMeta, SEED_EXERCISE_META } =
+  await runner.ssrLoadModule('/src/exerciseMeta.ts') as typeof import('../src/exerciseMeta.ts')
+const { exportReminder } =
+  await runner.ssrLoadModule('/src/storageSafety.ts') as typeof import('../src/storageSafety.ts')
+const { exerciseRecords, sessionDurationMs, sessionVolume, trendDirection, exerciseTrend } =
+  await runner.ssrLoadModule('/src/progress.ts') as typeof import('../src/progress.ts')
+const { applyPace, nextPaceFactor, SETUP_SEC, TRANSITION_SEC, templateDurationSec } =
+  await runner.ssrLoadModule('/src/duration.ts') as typeof import('../src/duration.ts')
+const { suggestProgression } =
+  await runner.ssrLoadModule('/src/progression.ts') as typeof import('../src/progression.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -281,6 +293,30 @@ test('backing out of a blank historical log deletes it, but keeps a log with exe
   assert.equal((await db.sessions.get(kept.id))?.items.length, 1)
 })
 
+test('backup reminder appears when no export exists or the last export is stale', () => {
+  assert.match(exportReminder(null, 1_000) ?? '', /Export a backup/)
+  assert.equal(exportReminder(1_000, 1_000 + 2 * 24 * 60 * 60 * 1000), null)
+  assert.match(exportReminder(1_000, 1_000 + 15 * 24 * 60 * 60 * 1000) ?? '', /two weeks/)
+})
+
+test('profile backups keep optional experience, goal, equipment and measurements', () => {
+  const parsed = readBackup({
+    version: 2, exportedAt: 1, weighIns: [], exercises: [], templates: [], sessions: [], media: [],
+    profile: {
+      id: 'solo', units: 'lb', heightCm: 180, weightKg: 80, notes: '', updatedAt: 1,
+      experience: 'beginner', goal: 'strength', equipment: ['dumbbell'],
+      measurements: { waistCm: 80 },
+    },
+  })
+  assert.equal(parsed.profile?.experience, 'beginner')
+  assert.deepEqual(parsed.profile?.equipment, ['dumbbell'])
+  assert.equal(parsed.profile?.measurements?.waistCm, 80)
+  const legacy = readBackup(backup({
+    profile: { id: 'solo', units: 'kg', heightCm: null, weightKg: null, notes: '', updatedAt: 1 },
+  }))
+  assert.equal(legacy.profile?.experience, undefined)
+})
+
 test('profile weight blur appends a weigh-in only when the displayed weight changed', async () => {
   const previous = displayToKg(180, 'lb')
   assert.equal(sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb'), true)
@@ -381,6 +417,93 @@ test('exercise history and pain notes list completed work without skipped sessio
   assert.deepEqual(rows.map((entry) => entry.sessionId), ['hist-new', 'hist-old'])
   assert.equal(rows[0].pain, 'Knee pinch')
   assert.deepEqual(painNotes([older, newer, skipped]).map((note) => note.pain), ['Knee pinch', 'Left elbow'])
+  newer.items[0].sets[0].pain = 'Wrist twinge'
+  assert.deepEqual(painNotes([newer]).map((note) => note.pain), ['Knee pinch', 'Wrist twinge'])
+})
+
+test('plank and custom holds log seconds without rewriting older rep-based sets', async () => {
+  if (!await db.exercises.get('plank')) {
+    await db.exercises.clear()
+    await db.templates.clear()
+    await ensureSeed()
+  } else {
+    await ensureSeed()
+  }
+  const plank = (await db.exercises.get('plank'))!
+  assert.equal(isTimedHold(plank), true)
+  const item = itemFromExercise(plank)
+  assert.equal(item.sets[0].reps, null)
+  assert.equal(item.sets[0].seconds, 30)
+  assert.equal(setEffort({ reps: 25, weightKg: null, done: true }, true), 25)
+  const id = await createCustomExercise({
+    name: 'Side plank', muscles: 'core', equipment: 'bodyweight', setupNotes: 'Hips high.',
+    defaultSets: 3, defaultReps: 20, defaultRestSec: 30, logMode: 'time',
+  })
+  assert.equal((await db.exercises.get(id))?.logMode, 'time')
+  await db.exercises.update('plank', { setupNotes: 'Keep my plank cue', logMode: undefined })
+  await ensureSeed()
+  const kept = (await db.exercises.get('plank'))!
+  assert.equal(kept.setupNotes, 'Keep my plank cue')
+  assert.equal(kept.logMode, 'time')
+  await db.exercises.update('plank', { logMode: undefined, defaultReps: 8 })
+  await ensureSeed()
+  assert.equal((await db.exercises.get('plank'))?.defaultReps, 30)
+})
+
+test('seeded exercise metadata fills missing fields without overwriting user edits', async () => {
+  await db.exercises.put({
+    ...exercise, id: 'squat', name: 'Back squat', muscles: ['quads'], setupNotes: 'My squat cue',
+    formCues: ['Keep my cue'], updatedAt: 9,
+  })
+  await ensureSeed()
+  const squat = (await db.exercises.get('squat'))!
+  assert.equal(squat.setupNotes, 'My squat cue')
+  assert.deepEqual(squat.formCues, ['Keep my cue'])
+  assert.equal(squat.movementPattern, 'squat')
+  assert.deepEqual(missingSeedMeta({ ...squat, movementPattern: 'custom' }, SEED_EXERCISE_META.squat).movementPattern, undefined)
+})
+
+test('progression suggestions stay conservative and never invent missing RIR', () => {
+  const easy = suggestProgression({
+    sets: [{ reps: 10, weightKg: 20, done: true, rir: 3 }, { reps: 10, weightKg: 20, done: true, rir: 2 }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(easy?.kind, 'increase')
+  assert.ok((easy?.weightKg ?? 0) > 20)
+  const unknown = suggestProgression({
+    sets: [{ reps: 10, weightKg: 20, done: true, rir: null }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(unknown?.kind, 'hold')
+  const hard = suggestProgression({
+    sets: [{ reps: 6, weightKg: 20, done: true, rir: 0 }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(hard?.kind, 'reduce')
+})
+
+test('duration estimates include setup, transitions and learned pacing', () => {
+  const map = new Map([['row', exercise]])
+  const template = { id: 't', name: 'T', updatedAt: 1, items: [
+    { exerciseId: 'row', sets: 1, targetReps: 8, restSec: 90 },
+    { exerciseId: 'row', sets: 1, targetReps: 8, restSec: 90 },
+  ] }
+  const base = templateDurationSec(template, map)
+  assert.equal(base, (24 + 90) * 2 + SETUP_SEC + TRANSITION_SEC)
+  assert.equal(applyPace(base, 0.5), base * 0.5)
+  assert.equal(nextPaceFactor(null, 100, 50), 0.5)
+  assert.ok(nextPaceFactor(1, 100, 50) < 1)
+})
+
+test('progress summaries report duration, volume, records and a restrained trend', () => {
+  const first = workout('p1', '2026-10-10', { startedAt: 0, completedAt: 120000 })
+  const second = workout('p2', '2026-10-12', { startedAt: 0, completedAt: 180000 })
+  second.items[0].sets = [{ weightKg: 25, reps: 8, done: true }]
+  const map = new Map([['row', exercise]])
+  assert.equal(sessionDurationMs(first), 120000)
+  assert.equal(sessionVolume(first, map), 160)
+  assert.equal(exerciseRecords([first, second], 'row', false).bestWeightKg, 25)
+  assert.equal(trendDirection(exerciseTrend([first, second], 'row', false)), 'up')
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

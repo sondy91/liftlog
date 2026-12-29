@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from './db'
 import { Icon } from './Icon'
+import { formatDuration } from './duration'
 import { compareSessionsNewestFirst, painNotes } from './performance'
+import { sessionDurationMs, sessionVolume } from './progress'
 import { deleteSession, startEmpty } from './session'
 import type { Exercise, Session } from './types'
 import { todayISO } from './units'
@@ -62,11 +64,13 @@ export function HistoryPage() {
       <ul className="history">{sessions.map((session) => {
         const date = new Date(`${session.date}T12:00:00`)
         const setsDone = session.items.reduce((total, item) => total + item.sets.filter((set) => set.done).length, 0)
+        const duration = sessionDurationMs(session)
+        const volume = sessionVolume(session, map)
         const validDate = Number.isFinite(date.getTime())
         return <li key={session.id}>
           <Link to={`/session/${session.id}`}>
             <span className="history-date-mark"><strong>{validDate ? date.getDate() : '—'}</strong><span>{validDate ? new Intl.DateTimeFormat(undefined, { month: 'short' }).format(date) : session.date}</span></span>
-            <span className="history-copy"><strong className="history-title">{names(session, map)}</strong><span>{session.items.length} {session.items.length === 1 ? 'exercise' : 'exercises'} / {setsDone} {setsDone === 1 ? 'set' : 'sets'} saved</span>{session.status === 'in_progress' ? <span className="history-status">In progress</span> : null}</span><Icon name="chevron" />
+            <span className="history-copy"><strong className="history-title">{names(session, map)}</strong><span>{session.items.length} {session.items.length === 1 ? 'exercise' : 'exercises'} / {setsDone} {setsDone === 1 ? 'set' : 'sets'} saved{duration != null ? ` · ${formatDuration(duration / 1000)}` : ''}{volume > 0 ? ` · vol ${Math.round(volume)}` : ''}</span>{session.status === 'in_progress' ? <span className="history-status">In progress</span> : null}</span><Icon name="chevron" />
           </Link>
           <button type="button" className="text-button discard-workout" onClick={() => void remove(session)}>Delete workout</button>
         </li>

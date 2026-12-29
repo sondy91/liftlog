@@ -5,7 +5,7 @@ A separate, personal nutrition PWA for Pixel/Chrome and desktop. It lives in its
 ## Run
 
 ```sh
-cd /Users/austinsonderman/Projects/liftlog/foodlog
+cd foodlog
 npm install
 npm run dev
 ```
@@ -32,7 +32,8 @@ Android Studio is unnecessary. For a Pixel test without cloud hosting, Chrome su
 - Custom label entry, including saved CookUnity meals and fractional trays. Values not on the label stay unknown.
 - Favorites, remembered portions, and repeated food entry without closing the picker.
 - Recipes divided by servings or final cooked weight. Ingredients are snapshots; a recipe nutrient stays unknown if any ingredient lacks it.
-- Water logging, full JSON backup/validated restore, CSV export, persistent-storage request, and installable offline app assets.
+- Water logging, full JSON backup with merge or replace restore, CSV export, persistent-storage request, and installable offline app assets.
+- Recipes can be edited in place. Custom foods and recipes can be deleted after confirmation. The selected diary date survives reload.
 
 ## Verified and current limitations
 

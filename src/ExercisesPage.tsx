@@ -13,7 +13,7 @@ export function ExercisesPage() {
   const [error, setError] = useState('')
   const [form, setForm] = useState({
     name: '', muscles: '', equipment: 'dumbbell', setupNotes: '',
-    defaultSets: 3, defaultReps: 8, defaultRestSec: 90,
+    defaultSets: 3, defaultReps: 8, defaultRestSec: 90, logMode: 'reps' as 'reps' | 'time',
   })
   const exercisesQuery = useLive(() => db.exercises.orderBy('name').toArray(), [])
   const all = exercisesQuery.value ?? []
@@ -43,9 +43,10 @@ export function ExercisesPage() {
           <label className="block">Muscles<input value={form.muscles} placeholder="quads, glutes" onChange={(event) => setForm({ ...form, muscles: event.target.value })} /></label>
           <label className="block">Equipment<input value={form.equipment} onChange={(event) => setForm({ ...form, equipment: event.target.value })} /></label>
           <label className="block">Instructions<textarea rows={3} value={form.setupNotes} onChange={(event) => setForm({ ...form, setupNotes: event.target.value })} /></label>
+          <label className="block">Log as<select value={form.logMode} onChange={(event) => setForm({ ...form, logMode: event.target.value as 'reps' | 'time', defaultReps: event.target.value === 'time' ? 30 : 8 })}><option value="reps">Reps</option><option value="time">Time (holds)</option></select></label>
           <div className="template-fields">
             <label className="block">Default sets<input inputMode="numeric" value={form.defaultSets} onChange={(event) => setForm({ ...form, defaultSets: Number(event.target.value) || 0 })} /></label>
-            <label className="block">Default reps<input inputMode="numeric" value={form.defaultReps} onChange={(event) => setForm({ ...form, defaultReps: Number(event.target.value) || 0 })} /></label>
+            <label className="block">{form.logMode === 'time' ? 'Default seconds' : 'Default reps'}<input inputMode="numeric" value={form.defaultReps} onChange={(event) => setForm({ ...form, defaultReps: Number(event.target.value) || 0 })} /></label>
             <label className="block">Rest (sec)<input inputMode="numeric" value={form.defaultRestSec} onChange={(event) => setForm({ ...form, defaultRestSec: Number(event.target.value) || 0 })} /></label>
           </div>
           <button type="button" onClick={() => void saveCustom()}>Save exercise</button>

@@ -142,6 +142,18 @@ test('full backup round trip restores every table, recipe, target, and historica
   assert.deepEqual({ ...restored, exportedAt: 0 }, { ...backup, exportedAt: 0 })
 })
 
+test('recipe edits keep the same id and merge restore keeps newer local foods', async () => {
+  const created = n.recipeFood('Soup', [{ food, portion: { quantity: 100, unit: 'g' } }], 2, 'serving')
+  const edited = n.recipeFood('Soup pot', [{ food, portion: { quantity: 150, unit: 'g' } }], 2, 'serving', created)
+  assert.equal(edited.id, created.id)
+  assert.equal(edited.name, 'Soup pot')
+  await db.foods.put({ ...food, name: 'Local newer', updatedAt: 50 })
+  const backup = await buildBackup()
+  await db.foods.put({ ...food, name: 'Local newer', updatedAt: 80 })
+  await importBackup({ ...backup, foods: backup.foods.map((row) => row.id === food.id ? { ...row, name: 'Backup older', updatedAt: 40 } : row) }, 'merge')
+  assert.equal((await db.foods.get(food.id))?.name, 'Local newer')
+})
+
 test('corrupt backups are rejected before replacing data', async () => {
   const before = await buildBackup()
   for (const change of [
