@@ -53,6 +53,10 @@ h2 { font-size: 1.15rem; letter-spacing: -.035em; font-weight: 800; margin-botto
 h3 { letter-spacing: -.04em; }
 .icon { width: 22px; height: 22px; flex-shrink: 0; vertical-align: middle; }
 .boot { min-height: 100dvh; display: grid; place-items: center; color: var(--primary); }
+.boot-error { gap: 16px; padding: 24px; text-align: center; color: var(--ink); }
+.boot-error p { max-width: 28rem; }
+.history-log { margin-bottom: 8px; }
+.history-log .block { max-width: 240px; }
 .app { min-height: 100dvh; }
 .in-session .site-header { display: none; }
 .page { max-width: 1120px; margin: 0 auto; padding: 48px 40px 64px; }

@@ -8,7 +8,7 @@ import { Icon } from './Icon'
 import { previousPerformance } from './performance'
 import { PreviousPerformance } from './PreviousPerformance'
 import { Elapsed, RestTimer } from './RestTimer'
-import { addSessionExercise, clampItemIndex, discardInProgress, nextIndexAfterSkip, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
+import { addSessionExercise, clampItemIndex, discardBlankLog, discardInProgress, nextIndexAfterSkip, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
 import type { Exercise, SessionItem, SessionRestTimer } from './types'
 import { displayToKg } from './units'
@@ -22,11 +22,17 @@ export function SessionPage() {
 
 function SessionEditor({ id }: { id: string }) {
   const nav = useNavigate()
-  const session = useLive(() => db.sessions.get(id).then((row) => row ?? null), [id])
-  const exercises = useLive(() => db.exercises.toArray(), [])
-  const history = useLive(() => db.sessions.where('status').equals('done').toArray(), [])
-  const templates = useLive(() => db.templates.toArray(), [])
-  const profile = useLive(() => db.profile.get('solo'), [])
+  const sessionQuery = useLive(() => db.sessions.get(id).then((row) => row ?? null), [id])
+  const exercisesQuery = useLive(() => db.exercises.toArray(), [])
+  const historyQuery = useLive(() => db.sessions.where('status').equals('done').toArray(), [])
+  const templatesQuery = useLive(() => db.templates.toArray(), [])
+  const profileQuery = useLive(() => db.profile.get('solo'), [])
+  const session = sessionQuery.value
+  const exercises = exercisesQuery.value
+  const history = historyQuery.value
+  const templates = templatesQuery.value
+  const profile = profileQuery.value
+  const queryError = sessionQuery.error || exercisesQuery.error || historyQuery.error || templatesQuery.error || profileQuery.error
   const units = profile?.units ?? 'lb'
   const map = useMemo(() => new Map((exercises ?? []).map((exercise) => [exercise.id, exercise])), [exercises])
   const [idx, setIdx] = useState(0)
@@ -68,10 +74,12 @@ function SessionEditor({ id }: { id: string }) {
     setRestInitial(session.restTimer ?? null)
   }, [session])
 
+  if (queryError) return <main className="page"><p className="save-error" role="alert">{queryError}</p></main>
   if (session === undefined) return <main className="page">Loading…</main>
   if (!session) return <main className="page">Session gone.</main>
 
   const items = session.items
+  const blankHistorical = !live && items.length === 0
   const current = items[idx]
   const exercise = current ? map.get(current.exerciseId) : undefined
   const nextEx = items[idx + 1] ? map.get(items[idx + 1].exerciseId) : undefined
@@ -148,6 +156,11 @@ function SessionEditor({ id }: { id: string }) {
     if (live) void persist(saveSessionContinuity(id, { activeItemIndex: index, restTimer: session.restTimer ? { ...session.restTimer, visible: false } : null }))
   }
 
+  async function leave() {
+    if (blankHistorical) await persist(discardBlankLog(id))
+    nav(-1)
+  }
+
   async function discard() {
     if (!window.confirm('Discard this in-progress workout? Logged sets will be deleted.')) return
     const saved = await persist(discardInProgress(id))
@@ -186,7 +199,7 @@ function SessionEditor({ id }: { id: string }) {
   return (
     <main className="page session-page">
       <header className="session-top">
-        <button type="button" className="icon-button back-button" aria-label="Back" onClick={() => nav(-1)}><Icon name="back" /></button>
+        <button type="button" className="icon-button back-button" aria-label="Back" onClick={() => void leave()}><Icon name="back" /></button>
         <div className="session-title"><strong>{workoutName}</strong><span>{live ? 'Workout in progress' : session.date}</span></div>
         <div className="clocks">{live && session.startedAt ? <Elapsed startedAt={session.startedAt} /> : null}<span>{live ? `~${formatDuration(remaining)} left` : `Est. ${formatDuration(total)}`}</span></div>
       </header>

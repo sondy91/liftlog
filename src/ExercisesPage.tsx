@@ -7,12 +7,14 @@ import { useLive } from './useLive'
 
 export function ExercisesPage() {
   const [q, setQ] = useState('')
-  const all = useLive(() => db.exercises.orderBy('name').toArray(), []) ?? []
+  const exercisesQuery = useLive(() => db.exercises.orderBy('name').toArray(), [])
+  const all = exercisesQuery.value ?? []
   const needle = q.trim().toLowerCase()
   const filtered = all.filter((exercise) => !needle || [exercise.name, exercise.equipment, ...exercise.muscles].some((text) => text.toLowerCase().includes(needle)))
   return (
     <main className="page exercises-page">
       <header className="page-heading"><div><h1>Exercise library.</h1><p>Your exercise library, ready when you are.</p></div><span className="count-chip">{all.length} exercises</span></header>
+      {exercisesQuery.error ? <p className="save-error" role="alert">{exercisesQuery.error}</p> : null}
       <label className="search-field"><Icon name="search" /><input aria-label="Search exercises" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search exercises, muscles or equipment" /></label>
       <div className="section-heading"><h2>{q ? 'Search results' : 'All exercises'}</h2><span>{filtered.length} exercises</span></div>
       <ul className="moves">

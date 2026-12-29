@@ -11,9 +11,20 @@ import { ensureSeed } from './db'
 
 export default function App() {
   const [ready, setReady] = useState(false)
+  const [bootError, setBootError] = useState('')
   useEffect(() => {
-    void ensureSeed().then(() => setReady(true))
+    void ensureSeed().then(() => setReady(true)).catch(() => {
+      setBootError('Liftlog could not open local storage. Allow browser storage, then reload.')
+    })
   }, [])
+  if (bootError) {
+    return (
+      <div className="boot boot-error">
+        <p role="alert">{bootError}</p>
+        <button type="button" onClick={() => location.reload()}>Reload</button>
+      </div>
+    )
+  }
   if (!ready) return <div className="boot">Loading your training…</div>
   return (
     <BrowserRouter>

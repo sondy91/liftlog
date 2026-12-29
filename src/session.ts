@@ -62,6 +62,15 @@ export async function startEmpty(date = todayISO(), live = true): Promise<string
   })
 }
 
+export async function discardBlankLog(id: string): Promise<boolean> {
+  return db.transaction('rw', db.sessions, async () => {
+    const session = await db.sessions.get(id)
+    if (!session || session.status !== 'done' || session.items.length > 0) return false
+    await db.sessions.delete(id)
+    return true
+  })
+}
+
 export async function discardInProgress(id: string): Promise<void> {
   await db.transaction('rw', db.sessions, async () => {
     const session = await db.sessions.get(id)

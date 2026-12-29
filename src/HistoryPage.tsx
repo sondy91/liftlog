@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db } from './db'
 import { Icon } from './Icon'
@@ -8,20 +9,35 @@ import { useLive } from './useLive'
 
 export function HistoryPage() {
   const nav = useNavigate()
-  const sessions = useLive(() => db.sessions.orderBy('date').reverse().toArray(), []) ?? []
-  const exercises = useLive(() => db.exercises.toArray(), []) ?? []
+  const sessionsQuery = useLive(() => db.sessions.orderBy('date').reverse().toArray(), [])
+  const exercisesQuery = useLive(() => db.exercises.toArray(), [])
+  const sessions = sessionsQuery.value ?? []
+  const exercises = exercisesQuery.value ?? []
   const completedCount = sessions.filter((session) => session.status === 'done').length
   const map = new Map(exercises.map((exercise: Exercise) => [exercise.id, exercise]))
-  async function past() {
-    const date = window.prompt('Date (YYYY-MM-DD)', todayISO())
-    if (!date) return
-    const id = await startEmpty(date, false)
-    nav(`/session/${id}`)
+  const [logDate, setLogDate] = useState(todayISO)
+  const [error, setError] = useState('')
+  async function logWorkout(date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError('Pick a valid workout date.')
+      return
+    }
+    try {
+      const id = await startEmpty(date, false)
+      nav(`/session/${id}`)
+    } catch {
+      setError('Could not start this log. Please try again.')
+    }
   }
   return (
     <main className="page history-page">
       <header className="page-heading"><div><h1>Your training history.</h1><p>Your workouts, notes and progress in one place.</p></div><span className="count-chip">{completedCount} {completedCount === 1 ? 'workout' : 'workouts'} saved</span></header>
-      <div className="row-btns"><button type="button" onClick={() => void past()}><Icon name="calendar" />Log an older workout</button><button type="button" className="ghost" onClick={async () => { const id = await startEmpty(todayISO(), false); nav(`/session/${id}`) }}><Icon name="plus" />Log today without a timer</button></div>
+      {sessionsQuery.error || exercisesQuery.error ? <p className="save-error" role="alert">{sessionsQuery.error || exercisesQuery.error}</p> : null}
+      {error ? <p className="save-error" role="alert">{error}</p> : null}
+      <div className="history-log">
+        <label className="block">Workout date<input type="date" value={logDate} onChange={(event) => setLogDate(event.target.value)} /></label>
+        <div className="row-btns"><button type="button" onClick={() => void logWorkout(logDate)}><Icon name="calendar" />Log a workout</button><button type="button" className="ghost" onClick={() => void logWorkout(todayISO())}><Icon name="plus" />Log today without a timer</button></div>
+      </div>
       <ul className="history">{sessions.map((session) => {
         const date = new Date(`${session.date}T12:00:00`)
         const setsDone = session.items.reduce((total, item) => total + item.sets.filter((set) => set.done).length, 0)

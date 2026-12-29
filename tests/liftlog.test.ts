@@ -43,8 +43,10 @@ await oldDB.table('sessions').put(workout('legacy'))
 oldDB.close()
 const { db, ensureSeed } = await runner.ssrLoadModule('/src/db.ts') as typeof import('../src/db.ts')
 const { updateSession, updateSessionItem, updatePersonalSetup, addSessionExercise, startFromTemplate,
-  startEmpty, discardInProgress, nextIndexAfterSkip, saveSessionContinuity } =
+  startEmpty, discardInProgress, discardBlankLog, nextIndexAfterSkip, saveSessionContinuity } =
   await runner.ssrLoadModule('/src/session.ts') as typeof import('../src/session.ts')
+const { sameDisplayedWeight, displayToKg } =
+  await runner.ssrLoadModule('/src/units.ts') as typeof import('../src/units.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -259,6 +261,32 @@ test('backup keeps optional continuity fields and still accepts older sessions',
   }))], 'timer.json'))
   assert.equal(upgraded.sessions[0].restTimer?.deadline, 123)
   assert.equal(readBackup(backup()).sessions[0].activeItemIndex, undefined)
+})
+
+test('backing out of a blank historical log deletes it, but keeps a log with exercises', async () => {
+  const blank = await startEmpty('2026-10-02', false)
+  assert.equal(await discardBlankLog(blank), true)
+  assert.equal(await db.sessions.get(blank), undefined)
+  const kept = workout('kept-log', '2026-10-02')
+  await db.sessions.put(kept)
+  assert.equal(await discardBlankLog(kept.id), false)
+  assert.equal((await db.sessions.get(kept.id))?.items.length, 1)
+})
+
+test('profile weight blur appends a weigh-in only when the displayed weight changed', async () => {
+  const previous = displayToKg(180, 'lb')
+  assert.equal(sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb'), true)
+  assert.equal(sameDisplayedWeight(previous, displayToKg(181, 'lb'), 'lb'), false)
+  assert.equal(sameDisplayedWeight(null, displayToKg(180, 'lb'), 'lb'), false)
+  await db.weighIns.clear()
+  if (!sameDisplayedWeight(previous, displayToKg(180, 'lb'), 'lb')) {
+    await db.weighIns.put({ id: 'dup', date: '2026-10-15', weightKg: previous })
+  }
+  assert.equal(await db.weighIns.count(), 0)
+  if (!sameDisplayedWeight(previous, displayToKg(181, 'lb'), 'lb')) {
+    await db.weighIns.put({ id: 'new', date: '2026-10-15', weightKg: displayToKg(181, 'lb') })
+  }
+  assert.equal(await db.weighIns.count(), 1)
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

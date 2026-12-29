@@ -9,10 +9,15 @@ import { useLive } from './useLive'
 
 export function HomePage() {
   const nav = useNavigate()
-  const templates = useLive(() => db.templates.toArray(), []) ?? []
-  const exercises = useLive(() => db.exercises.toArray(), []) ?? []
-  const live = useLive(() => db.sessions.where('status').equals('in_progress').first(), [])
-  const last = useLive(() => db.sessions.where('status').equals('done').sortBy('date').then((sessions) => sessions.at(-1)), [])
+  const templatesQuery = useLive(() => db.templates.toArray(), [])
+  const exercisesQuery = useLive(() => db.exercises.toArray(), [])
+  const liveQuery = useLive(() => db.sessions.where('status').equals('in_progress').first(), [])
+  const lastQuery = useLive(() => db.sessions.where('status').equals('done').sortBy('date').then((sessions) => sessions.at(-1)), [])
+  const templates = templatesQuery.value ?? []
+  const exercises = exercisesQuery.value ?? []
+  const live = liveQuery.value
+  const last = lastQuery.value
+  const queryError = templatesQuery.error || exercisesQuery.error || liveQuery.error || lastQuery.error
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const map = new Map(exercises.map((exercise: Exercise) => [exercise.id, exercise]))
@@ -53,6 +58,7 @@ export function HomePage() {
         <div><h1>Let’s get stronger.</h1><p>Pick a workout. Take it one set at a time.</p></div>
         <div className="date-chip"><Icon name="calendar" />{new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date())}</div>
       </header>
+      {queryError ? <p className="save-error" role="alert">{queryError}</p> : null}
       {error ? <p className="save-error" role="alert">{error}</p> : null}
       {live && progress ? (
         <div className="resume-block">

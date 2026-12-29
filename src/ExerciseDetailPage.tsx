@@ -11,8 +11,10 @@ export function ExerciseDetailPage() {
   const { id } = useParams()
   const nav = useNavigate()
   const [saveError, setSaveError] = useState('')
-  const exercise = useLive(() => id ? db.exercises.get(id).then((row) => row ?? null) : null, [id])
+  const exerciseQuery = useLive(() => id ? db.exercises.get(id).then((row) => row ?? null) : null, [id])
+  const exercise = exerciseQuery.value
   if (!id) return null
+  if (exerciseQuery.error) return <main className="page"><p className="save-error" role="alert">{exerciseQuery.error}</p></main>
   if (exercise === undefined) return <main className="page">Loading…</main>
   if (!exercise) return <main className="page">Exercise not found.</main>
 
