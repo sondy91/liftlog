@@ -55,6 +55,8 @@ const { compareSessionsNewestFirst, exerciseHistory, painNotes } =
   await runner.ssrLoadModule('/src/performance.ts') as typeof import('../src/performance.ts')
 const { createCustomExercise } =
   await runner.ssrLoadModule('/src/exercises.ts') as typeof import('../src/exercises.ts')
+const { isTimedHold, setEffort } =
+  await runner.ssrLoadModule('/src/holds.ts') as typeof import('../src/holds.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -381,6 +383,35 @@ test('exercise history and pain notes list completed work without skipped sessio
   assert.deepEqual(rows.map((entry) => entry.sessionId), ['hist-new', 'hist-old'])
   assert.equal(rows[0].pain, 'Knee pinch')
   assert.deepEqual(painNotes([older, newer, skipped]).map((note) => note.pain), ['Knee pinch', 'Left elbow'])
+})
+
+test('plank and custom holds log seconds without rewriting older rep-based sets', async () => {
+  if (!await db.exercises.get('plank')) {
+    await db.exercises.clear()
+    await db.templates.clear()
+    await ensureSeed()
+  } else {
+    await ensureSeed()
+  }
+  const plank = (await db.exercises.get('plank'))!
+  assert.equal(isTimedHold(plank), true)
+  const item = itemFromExercise(plank)
+  assert.equal(item.sets[0].reps, null)
+  assert.equal(item.sets[0].seconds, 30)
+  assert.equal(setEffort({ reps: 25, weightKg: null, done: true }, true), 25)
+  const id = await createCustomExercise({
+    name: 'Side plank', muscles: 'core', equipment: 'bodyweight', setupNotes: 'Hips high.',
+    defaultSets: 3, defaultReps: 20, defaultRestSec: 30, logMode: 'time',
+  })
+  assert.equal((await db.exercises.get(id))?.logMode, 'time')
+  await db.exercises.update('plank', { setupNotes: 'Keep my plank cue', logMode: undefined })
+  await ensureSeed()
+  const kept = (await db.exercises.get('plank'))!
+  assert.equal(kept.setupNotes, 'Keep my plank cue')
+  assert.equal(kept.logMode, 'time')
+  await db.exercises.update('plank', { logMode: undefined, defaultReps: 8 })
+  await ensureSeed()
+  assert.equal((await db.exercises.get('plank'))?.defaultReps, 30)
 })
 
 test('concurrent first-run initialization seeds once and keeps existing personal setup', async () => {

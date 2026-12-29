@@ -1,3 +1,4 @@
+import { isTimedHold, setEffort } from './holds'
 import type { Exercise, Session, SessionItem, Template, TemplateItem } from './types'
 
 export function workSec(reps: number, override: number | null | undefined): number {
@@ -6,7 +7,7 @@ export function workSec(reps: number, override: number | null | undefined): numb
 }
 
 function itemWorkRest(
-  item: { sets: { reps: number | null; done?: boolean }[]; restSec: number; skipped?: boolean },
+  item: { sets: { reps: number | null; seconds?: number | null; done?: boolean }[]; restSec: number; skipped?: boolean },
   exercise: Exercise | undefined,
   onlyRemaining: boolean,
 ): number {
@@ -14,8 +15,12 @@ function itemWorkRest(
   let total = 0
   for (const set of item.sets) {
     if (onlyRemaining && set.done) continue
-    const reps = set.reps && set.reps > 0 ? set.reps : 8
-    total += workSec(reps, exercise?.secPerSetEstimate) + item.restSec
+    const timed = isTimedHold(exercise)
+    const effort = setEffort({ reps: set.reps, seconds: set.seconds, weightKg: null, done: Boolean(set.done) }, timed)
+    const work = timed
+      ? (effort && effort > 0 ? effort : 30)
+      : workSec(effort && effort > 0 ? effort : 8, exercise?.secPerSetEstimate)
+    total += work + item.restSec
   }
   return total
 }

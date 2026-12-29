@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from './db'
 import { formatDuration, sessionDurationSec, sessionProgress } from './duration'
+import { completedEffort, isTimedHold } from './holds'
 import { ExercisePicker } from './ExercisePicker'
 import { ExerciseVisual } from './ExerciseVisual'
 import { Icon } from './Icon'
@@ -109,8 +110,10 @@ function SessionEditor({ id }: { id: string }) {
   async function markSet(si: number, done: boolean) {
     const saved = await persist(updateItem((item) => {
       const set = item.sets[si]
-      if (done && (!Number.isInteger(set.reps) || set.reps! <= 0)) {
-        throw new Error('Enter a whole number of reps greater than zero before completing this set.')
+      if (done && !completedEffort(set, isTimedHold(exercise))) {
+        throw new Error(isTimedHold(exercise)
+          ? 'Enter a whole number of seconds greater than zero before completing this set.'
+          : 'Enter a whole number of reps greater than zero before completing this set.')
       }
       return { ...item, skipped: false, sets: item.sets.map((set, i) => i === si ? { ...set, done } : set) }
     }))
@@ -140,7 +143,7 @@ function SessionEditor({ id }: { id: string }) {
     void persist(updateItem((item) => {
       const last = item.sets.at(-1)
       return { ...item, skipped: false, sets: [...item.sets,
-        { reps: last?.reps ?? 8, weightKg: last?.weightKg ?? null, rir: null, done: false }] }
+        { reps: last?.reps ?? (isTimedHold(exercise) ? null : 8), ...(isTimedHold(exercise) ? { seconds: last?.seconds ?? 30 } : {}), weightKg: last?.weightKg ?? null, rir: null, done: false }] }
     }))
   }
 
@@ -274,15 +277,15 @@ function SessionEditor({ id }: { id: string }) {
           </header>
           <div className="session-layout">
             <div className="session-main">
-              {history ? <PreviousPerformance performance={previous} units={units} /> : <p className="hint">Loading previous performance…</p>}
+              {history ? <PreviousPerformance performance={previous} units={units} timed={isTimedHold(exercise)} /> : <p className="hint">Loading previous performance…</p>}
               {live && showRest ? <RestTimer key={`${current.restSec}-${restToken}`} durationSec={current.restSec} initial={restInitial} onChange={(timer) => persistRest({ ...timer, visible: true })} onSkip={() => { setShowRest(false); persistRest(restInitial ? { ...restInitial, phase: 'stopped', remainingMs: 0, deadline: null, visible: false } : null) }} /> : null}
               {current.skipped ? <p className="hint">Exercise skipped. Complete a set to include it again.</p> : null}
               <section className="set-editor" aria-labelledby="sets-heading">
                 <div className="set-editor-heading"><h2 id="sets-heading">Your sets</h2><span>{current.sets.filter((set) => set.done).length} / {current.sets.length} complete</span></div>
-                <div className="set-columns" aria-hidden="true"><span>Set</span><span>Weight <small>{units}</small></span><span>Reps</span><span>RIR</span><span>Log</span></div>
+                <div className="set-columns" aria-hidden="true"><span>Set</span><span>Weight <small>{units}</small></span><span>{isTimedHold(exercise) ? 'Sec' : 'Reps'}</span><span>RIR</span><span>Log</span></div>
                 <ol className="sets">{current.sets.map((set, si) => (
                   <li key={`${idx}-${si}-${units}`} className="set-block">
-                    <SetEntry set={set} index={si} units={units} current={si === current.sets.findIndex((entry) => !entry.done)}
+                    <SetEntry set={set} index={si} units={units} timed={isTimedHold(exercise)} current={si === current.sets.findIndex((entry) => !entry.done)}
                       onField={(field, raw) => setField(si, field, raw)} onDone={() => void markSet(si, !set.done)} />
                     <div className="set-edit">
                       <button type="button" className="ghost" disabled={si === 0} onClick={() => moveSet(si, -1)}>Up</button>

@@ -1,4 +1,4 @@
-export type SetField = 'reps' | 'weight' | 'rir'
+export type SetField = 'reps' | 'weight' | 'rir' | 'seconds'
 
 export type ParsedSetField =
   | { status: 'empty' }
@@ -6,7 +6,7 @@ export type ParsedSetField =
   | { status: 'incomplete' }
   | { status: 'invalid' }
 
-const INTEGER_FIELDS = new Set<SetField>(['reps', 'rir'])
+const INTEGER_FIELDS = new Set<SetField>(['reps', 'rir', 'seconds'])
 
 export function parseSetField(field: SetField, raw: string): ParsedSetField {
   const trimmed = raw.trim()

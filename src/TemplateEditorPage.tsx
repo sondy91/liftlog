@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { db } from './db'
 import { ExercisePicker } from './ExercisePicker'
 import { Icon } from './Icon'
+import { isTimedHold } from './holds'
 import { blankTemplate, deleteTemplate, emptyTemplateItem, moveItem, saveTemplate } from './templates'
 import type { Exercise, Template, TemplateItem } from './types'
 import { displayToKg, kgToDisplay, trimNum } from './units'
@@ -96,8 +97,8 @@ function TemplateEditor({ id }: { id: string }) {
             </div>
             <div className="template-fields">
               <label className="block">Sets<input inputMode="numeric" value={item.sets} onChange={(event) => updateItem(index, { sets: Number(event.target.value) || 0 })} /></label>
-              <label className="block">Min reps<input inputMode="numeric" value={item.targetRepsMin ?? item.targetReps} onChange={(event) => updateItem(index, { targetRepsMin: Number(event.target.value) || 0 })} /></label>
-              <label className="block">Max reps<input inputMode="numeric" value={item.targetRepsMax ?? item.targetReps} onChange={(event) => updateItem(index, { targetRepsMax: Number(event.target.value) || 0, targetReps: Number(event.target.value) || 0 })} /></label>
+              <label className="block">{isTimedHold(map.get(item.exerciseId)) ? 'Min seconds' : 'Min reps'}<input inputMode="numeric" value={item.targetRepsMin ?? item.targetReps} onChange={(event) => updateItem(index, { targetRepsMin: Number(event.target.value) || 0 })} /></label>
+              <label className="block">{isTimedHold(map.get(item.exerciseId)) ? 'Max seconds' : 'Max reps'}<input inputMode="numeric" value={item.targetRepsMax ?? item.targetReps} onChange={(event) => updateItem(index, { targetRepsMax: Number(event.target.value) || 0, targetReps: Number(event.target.value) || 0 })} /></label>
               <label className="block">Rest (sec)<input inputMode="numeric" value={item.restSec} onChange={(event) => updateItem(index, { restSec: Number(event.target.value) || 0 })} /></label>
               <label className="block">Target weight ({units})<input inputMode="decimal" value={item.targetWeightKg == null ? '' : trimNum(kgToDisplay(item.targetWeightKg, units))} placeholder="Optional" onChange={(event) => {
                 const raw = event.target.value

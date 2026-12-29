@@ -33,6 +33,8 @@ export type WeighIn = {
   weightKg: number
 }
 
+export type LogMode = 'reps' | 'time'
+
 export type Exercise = {
   id: string
   name: string
@@ -47,6 +49,7 @@ export type Exercise = {
   defaultReps: number
   defaultRestSec: number
   secPerSetEstimate: number | null
+  logMode?: LogMode
   userCreated?: boolean
   updatedAt: number
 }
@@ -74,6 +77,7 @@ export type SessionSet = {
   weightKg: number | null
   done: boolean
   rir?: number | null
+  seconds?: number | null
 }
 
 export type SessionNotes = {

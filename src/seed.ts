@@ -10,6 +10,7 @@ function ex(
   setupNotes: string,
   visual: VisualKind,
   rest = 90,
+  extra: Partial<Exercise> = {},
 ): Exercise {
   return {
     id,
@@ -25,6 +26,7 @@ function ex(
     defaultRestSec: rest,
     secPerSetEstimate: null,
     updatedAt: now,
+    ...extra,
   }
 }
 
@@ -68,7 +70,7 @@ export const SEED_EXERCISES: Exercise[] = [
   ex('hammer', 'Hammer curl', ['biceps', 'forearms'], 'dumbbell', 'Neutral grip. Elbows still. Wrist straight.', 'curl', 45),
   ex('preacher', 'Preacher curl', ['biceps'], 'machine', 'Armpit on the pad. Seat so the upper arm lays fully. Don’t hyperextend the elbow at the bottom.', 'machine', 45),
   ex('pushdown', 'Tricep pushdown', ['triceps'], 'cable', 'Elbows glued to the sides. Only the forearm moves. Soft lockout.', 'cable', 45),
-  ex('plank', 'Plank', ['core'], 'bodyweight', 'Elbows under shoulders. Ribs down, glutes on. Breathe. Don’t sag the hips.', 'core', 30),
+  ex('plank', 'Plank', ['core'], 'bodyweight', 'Elbows under shoulders. Ribs down, glutes on. Breathe. Don’t sag the hips.', 'core', 30, { logMode: 'time', defaultReps: 30 }),
   ex('hlr', 'Hanging leg raise', ['core'], 'bodyweight', 'Dead hang. Posterior tilt. Raise legs without swinging. Lower slow.', 'core', 45),
 ]
 

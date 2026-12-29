@@ -1,6 +1,6 @@
 import { db } from './db'
 import { nid } from './id'
-import type { Exercise, VisualKind } from './types'
+import type { Exercise, LogMode, VisualKind } from './types'
 
 const visualFor: Record<string, VisualKind> = {
   barbell: 'squat', dumbbell: 'press', machine: 'machine', cable: 'cable',
@@ -15,6 +15,7 @@ export async function createCustomExercise(input: {
   defaultSets: number
   defaultReps: number
   defaultRestSec: number
+  logMode?: LogMode
 }): Promise<string> {
   const name = input.name.trim()
   const equipment = input.equipment.trim().toLowerCase()
@@ -23,7 +24,11 @@ export async function createCustomExercise(input: {
   if (!equipment) throw new Error('Add the equipment you use.')
   if (!muscles.length) throw new Error('Add at least one muscle.')
   if (!Number.isInteger(input.defaultSets) || input.defaultSets <= 0) throw new Error('Default sets must be a whole number greater than zero.')
-  if (!Number.isInteger(input.defaultReps) || input.defaultReps <= 0) throw new Error('Default reps must be a whole number greater than zero.')
+  if (!Number.isInteger(input.defaultReps) || input.defaultReps <= 0) {
+    throw new Error(input.logMode === 'time'
+      ? 'Default seconds must be a whole number greater than zero.'
+      : 'Default reps must be a whole number greater than zero.')
+  }
   if (!Number.isFinite(input.defaultRestSec) || input.defaultRestSec < 0) throw new Error('Rest must be zero or more seconds.')
   const exercise: Exercise = {
     id: nid(),
@@ -38,6 +43,7 @@ export async function createCustomExercise(input: {
     defaultReps: input.defaultReps,
     defaultRestSec: input.defaultRestSec,
     secPerSetEstimate: null,
+    logMode: input.logMode === 'time' ? 'time' : 'reps',
     userCreated: true,
     updatedAt: Date.now(),
   }

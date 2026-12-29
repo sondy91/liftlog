@@ -5,6 +5,7 @@ import { formatDuration } from './duration'
 import { ExerciseVisual } from './ExerciseVisual'
 import { Icon } from './Icon'
 import { nid } from './id'
+import { formatEffort, isTimedHold } from './holds'
 import { exerciseHistory } from './performance'
 import { formatWeight } from './units'
 import { useLive } from './useLive'
@@ -59,7 +60,7 @@ export function ExerciseDetailPage() {
       {saveError ? <p role="alert" className="save-error">{saveError}</p> : null}
       {sessionsQuery.error || profile.error ? <p role="alert" className="save-error">{sessionsQuery.error || profile.error}</p> : null}
       <div className="detail-layout">
-        <section className="surface-panel"><div className="panel-heading"><span className="guide-icon"><Icon name="book" /></span><h2>Exercise guide</h2></div><p className="instruction-text">{exercise.setupNotes || 'Add instructions for this exercise.'}</p><div className="exercise-defaults"><span><strong>{exercise.defaultSets} × {exercise.defaultReps}</strong>Default sets & reps</span><span><strong>{formatDuration(exercise.defaultRestSec)}</strong>Rest between sets</span></div><details className="disclosure"><summary>Edit instructions<Icon name="chevron" /></summary><label className="block">Exercise instructions<textarea rows={5} value={exercise.setupNotes} onChange={(event) => void saveNotes('setupNotes', event.target.value)} /></label></details></section>
+        <section className="surface-panel"><div className="panel-heading"><span className="guide-icon"><Icon name="book" /></span><h2>Exercise guide</h2></div><p className="instruction-text">{exercise.setupNotes || 'Add instructions for this exercise.'}</p><div className="exercise-defaults"><span><strong>{exercise.defaultSets} × {exercise.defaultReps}{isTimedHold(exercise) ? 's' : ''}</strong>Default sets & {isTimedHold(exercise) ? 'seconds' : 'reps'}</span><span><strong>{formatDuration(exercise.defaultRestSec)}</strong>Rest between sets</span></div><details className="disclosure"><summary>Edit instructions<Icon name="chevron" /></summary><label className="block">Exercise instructions<textarea rows={5} value={exercise.setupNotes} onChange={(event) => void saveNotes('setupNotes', event.target.value)} /></label></details></section>
         <section className="surface-panel setup-panel"><div className="panel-heading"><span className="guide-icon mint-icon"><Icon name="settings" /></span><h2>Your setup</h2></div><p className="hint">Save the settings that work for you. They’ll appear in new workouts.</p><label className="block">Personal setup notes<textarea rows={4} value={exercise.personalSetupNotes ?? ''} placeholder="Seat position, safety bars, bench angle…" onChange={(event) => void saveNotes('personalSetupNotes', event.target.value)} /></label><span className="saved-note"><Icon name="shield" />Saved on this device</span></section>
         <section className="surface-panel media-panel"><h2>Demonstration</h2>{exercise.mediaKind === 'blob' ? <ExerciseVisual exercise={exercise} /> : <p className="hint">Add a demonstration you can reference offline.</p>}<label className="file-label">{exercise.mediaKind === 'blob' ? 'Replace demonstration' : 'Add an image or GIF'}<input type="file" accept="image/*" onChange={(event) => void onFile(event.target.files?.[0])} /></label>{exercise.mediaKind === 'blob' ? <button type="button" className="ghost" onClick={() => void clearMedia()}>Remove demonstration</button> : null}</section>
         <section className="surface-panel exercise-history">
@@ -67,7 +68,7 @@ export function ExerciseDetailPage() {
           {history.length ? <ul className="history">{history.map((entry, index) => (
             <li key={`${entry.sessionId}-${index}`}>
               <Link to={`/session/${entry.sessionId}`}>
-                <span className="history-copy"><strong className="history-title">{entry.date}</strong><span>{entry.sets.map((set) => `${formatWeight(set.weightKg, units)} × ${set.reps}`).join(', ') || 'No completed sets'}</span>{entry.pain ? <span className="pain-tag">Pain noted</span> : null}</span>
+                <span className="history-copy"><strong className="history-title">{entry.date}</strong><span>{entry.sets.map((set) => `${formatWeight(set.weightKg, units)} × ${formatEffort(set, isTimedHold(exercise))}`).join(', ') || 'No completed sets'}</span>{entry.pain ? <span className="pain-tag">Pain noted</span> : null}</span>
                 <Icon name="chevron" />
               </Link>
             </li>

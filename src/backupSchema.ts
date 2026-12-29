@@ -25,6 +25,7 @@ function sessionItem(value: unknown): boolean {
     nonnegative(value.restSec) && (value.skipped === undefined || typeof value.skipped === 'boolean') &&
     Array.isArray(value.sets) && value.sets.every((set) => row(set) &&
       (set.reps === null || integer(set.reps)) && nullable(set.weightKg) &&
+      (set.seconds === undefined || set.seconds === null || integer(set.seconds)) &&
       typeof set.done === 'boolean' && rir(set.rir))
 }
 
@@ -55,7 +56,8 @@ export function readBackup(value: unknown): BackupFile {
       (e.mediaKind === 'builtin' || e.mediaKind === 'blob') && optionalText(e.mediaId) &&
       integer(e.defaultSets) && Number(e.defaultSets) > 0 && integer(e.defaultReps) &&
       nonnegative(e.defaultRestSec) && nullable(e.secPerSetEstimate) && number(e.updatedAt) &&
-      (e.userCreated === undefined || typeof e.userCreated === 'boolean')) &&
+      (e.userCreated === undefined || typeof e.userCreated === 'boolean') &&
+      (e.logMode === undefined || e.logMode === 'reps' || e.logMode === 'time')) &&
     validTable(value.templates, (t) => text(t.name) && number(t.updatedAt) &&
       Array.isArray(t.items) && t.items.every((item) => row(item) && text(item.exerciseId) &&
         integer(item.sets) && Number(item.sets) > 0 && integer(item.targetReps) &&

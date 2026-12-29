@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
 import type { SetField } from './setInput'
+import { setEffort } from './holds'
 import type { SessionSet, Units } from './types'
 import { kgToDisplay } from './units'
 
@@ -18,19 +19,21 @@ function NumberEntry({ value, onChange, label, integer, className }: {
     onBlur={() => setDraft(null)} />
 }
 
-export function SetEntry({ set, index, units, current, onField, onDone }: {
+export function SetEntry({ set, index, units, current, timed, onField, onDone }: {
   set: SessionSet
   index: number
   units: Units
   current?: boolean
+  timed?: boolean
   onField: (field: SetField, raw: string) => void
   onDone: () => void
 }) {
+  const effortField: SetField = timed ? 'seconds' : 'reps'
   return (
     <div className={`set ${set.done ? 'done' : current ? 'current' : ''}`}>
       <span className="set-n">{index + 1}</span>
       <NumberEntry className="set-weight" label={`Weight for set ${index + 1} (${units})`} value={set.weightKg == null ? null : kgToDisplay(set.weightKg, units)} onChange={(raw) => onField('weight', raw)} />
-      <NumberEntry className="set-reps" label={`Reps for set ${index + 1}`} integer value={set.reps} onChange={(raw) => onField('reps', raw)} />
+      <NumberEntry className="set-reps" label={`${timed ? 'Seconds' : 'Reps'} for set ${index + 1}`} integer value={setEffort(set, Boolean(timed))} onChange={(raw) => onField(effortField, raw)} />
       <select value={set.rir ?? ''} aria-label={`RIR for set ${index + 1}`} aria-describedby="rir-help" onChange={(event) => onField('rir', event.target.value)}>
         <option value="">—</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5+</option>
       </select>

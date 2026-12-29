@@ -48,6 +48,15 @@ export async function ensureSeed(): Promise<void> {
     const count = await db.exercises.count()
     if (count === 0) {
       await db.exercises.bulkAdd(SEED_EXERCISES)
+    } else {
+      const plank = await db.exercises.get('plank')
+      if (plank && (plank.logMode == null || (plank.logMode === 'time' && plank.defaultReps === 8))) {
+        await db.exercises.update('plank', {
+          logMode: 'time',
+          defaultReps: plank.defaultReps === 8 ? 30 : plank.defaultReps,
+          updatedAt: Date.now(),
+        })
+      }
     }
     const tcount = await db.templates.count()
     if (tcount === 0) {
