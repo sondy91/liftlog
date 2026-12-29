@@ -65,6 +65,8 @@ const { exerciseRecords, sessionDurationMs, sessionVolume, trendDirection, exerc
   await runner.ssrLoadModule('/src/progress.ts') as typeof import('../src/progress.ts')
 const { applyPace, nextPaceFactor, SETUP_SEC, TRANSITION_SEC, templateDurationSec } =
   await runner.ssrLoadModule('/src/duration.ts') as typeof import('../src/duration.ts')
+const { suggestProgression } =
+  await runner.ssrLoadModule('/src/progression.ts') as typeof import('../src/progression.ts')
 const { buildBackup, importBackup, parseBackupFile } =
   await runner.ssrLoadModule('/src/backup.ts') as typeof import('../src/backup.ts')
 
@@ -459,6 +461,25 @@ test('seeded exercise metadata fills missing fields without overwriting user edi
   assert.deepEqual(squat.formCues, ['Keep my cue'])
   assert.equal(squat.movementPattern, 'squat')
   assert.deepEqual(missingSeedMeta({ ...squat, movementPattern: 'custom' }, SEED_EXERCISE_META.squat).movementPattern, undefined)
+})
+
+test('progression suggestions stay conservative and never invent missing RIR', () => {
+  const easy = suggestProgression({
+    sets: [{ reps: 10, weightKg: 20, done: true, rir: 3 }, { reps: 10, weightKg: 20, done: true, rir: 2 }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(easy?.kind, 'increase')
+  assert.ok((easy?.weightKg ?? 0) > 20)
+  const unknown = suggestProgression({
+    sets: [{ reps: 10, weightKg: 20, done: true, rir: null }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(unknown?.kind, 'hold')
+  const hard = suggestProgression({
+    sets: [{ reps: 6, weightKg: 20, done: true, rir: 0 }],
+    exercise, units: 'kg', targetRepsMin: 8, targetRepsMax: 10,
+  })
+  assert.equal(hard?.kind, 'reduce')
 })
 
 test('duration estimates include setup, transitions and learned pacing', () => {

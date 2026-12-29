@@ -196,6 +196,8 @@ details[open] > summary > .icon:last-child { transform: rotate(90deg); }
 .exercise-history { grid-column: 1 / -1; }
 .form-cues { margin: 0 0 16px; padding-left: 1.2rem; color: var(--muted); font-size: .82rem; line-height: 1.55; }
 .trend-list { margin: 8px 0 0; padding-left: 1.2rem; color: var(--muted); font-size: .78rem; line-height: 1.6; }
+.progression-card { background: #f7f4ff; border: 1px solid #e4dffa; border-radius: 16px; padding: 14px; margin-bottom: 16px; }
+.progression-card p { margin: 8px 0; font-size: .8rem; }
 .sets .set.current { background: #f2efff; border-color: #e8e1ff; }
 .set-n { font-size: .9rem; color: var(--muted); font-weight: 750; }
 .set.current .set-n { color: var(--primary); }

@@ -8,6 +8,8 @@ import { ExerciseVisual } from './ExerciseVisual'
 import { Icon } from './Icon'
 import { previousPerformance } from './performance'
 import { PreviousPerformance } from './PreviousPerformance'
+import { ProgressionSuggestion } from './ProgressionSuggestion'
+import { suggestProgression } from './progression'
 import { Elapsed, RestTimer } from './RestTimer'
 import { addSessionExercise, clampItemIndex, deleteSession, discardBlankLog, discardInProgress, moveSessionItem, nextIndexAfterSkip, removeSessionItem, saveSessionContinuity, startRestTimer, updatePersonalSetup, updateSession, updateSessionItem } from './session'
 import { SetEntry } from './SetEntry'
@@ -43,6 +45,7 @@ function SessionEditor({ id }: { id: string }) {
   const [showRest, setShowRest] = useState(false)
   const [restInitial, setRestInitial] = useState<SessionRestTimer | null>(null)
   const [saveError, setSaveError] = useState('')
+  const [dismissedSuggestionIdx, setDismissedSuggestionIdx] = useState<number | null>(null)
   const restored = useRef(false)
   const live = session?.status === 'in_progress'
 
@@ -76,6 +79,7 @@ function SessionEditor({ id }: { id: string }) {
     setRestInitial(session.restTimer ?? null)
   }, [session])
 
+
   if (queryError) return <main className="page"><p className="save-error" role="alert">{queryError}</p></main>
   if (session === undefined) return <main className="page">Loading…</main>
   if (!session) return <main className="page">Session gone.</main>
@@ -90,6 +94,14 @@ function SessionEditor({ id }: { id: string }) {
   const total = sessionDurationSec(session, map, false, profile?.paceFactor)
   const prog = sessionProgress(session)
   const previous = current ? previousPerformance(history ?? [], current.exerciseId, session) : null
+  const templateItem = templates?.find((template) => template.id === session.templateId)?.items.find((item) => item.exerciseId === current?.exerciseId)
+  const suggestion = previous && exercise && dismissedSuggestionIdx !== idx ? suggestProgression({
+    sets: previous.sets,
+    exercise,
+    units,
+    targetRepsMin: templateItem?.targetRepsMin,
+    targetRepsMax: templateItem?.targetRepsMax,
+  }) : null
   const workoutName = templates?.find((template) => template.id === session.templateId)?.name ?? 'Ad hoc workout'
 
   async function persist(task: Promise<unknown>): Promise<boolean> {
@@ -295,6 +307,18 @@ function SessionEditor({ id }: { id: string }) {
           <div className="session-layout">
             <div className="session-main">
               {history ? <PreviousPerformance performance={previous} units={units} timed={isTimedHold(exercise)} /> : <p className="hint">Loading previous performance…</p>}
+              {suggestion ? <ProgressionSuggestion suggestion={suggestion} units={units} timed={isTimedHold(exercise)} onDismiss={() => setDismissedSuggestionIdx(idx)} onAccept={() => {
+                void persist(updateItem((item) => ({
+                  ...item,
+                  sets: item.sets.map((set) => set.done ? set : {
+                    ...set,
+                    weightKg: suggestion.weightKg ?? set.weightKg,
+                    reps: suggestion.reps ?? set.reps,
+                    seconds: suggestion.seconds ?? set.seconds,
+                  }),
+                })))
+                setDismissedSuggestionIdx(idx)
+              }} /> : null}
               {live && showRest ? <RestTimer key={`${current.restSec}-${restToken}`} durationSec={current.restSec} initial={restInitial} onChange={(timer) => persistRest({ ...timer, visible: true })} onSkip={() => { setShowRest(false); persistRest(restInitial ? { ...restInitial, phase: 'stopped', remainingMs: 0, deadline: null, visible: false } : null) }} /> : null}
               {current.skipped ? <p className="hint">Exercise skipped. Complete a set to include it again.</p> : null}
               <section className="set-editor" aria-labelledby="sets-heading">
